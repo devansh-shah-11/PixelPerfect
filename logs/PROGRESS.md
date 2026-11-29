@@ -271,3 +271,9 @@
 - Sanity check: `.venv/bin/python -m pytest -q` on the laptop: 239 passed, 1 skipped.
 - Unblocked: data flights and feature extraction on the HPC. Still blocked: probe training (needs the features), L3 gate (needs the probe), finals (moved ~1 week; team agreement pending).
 - Pushed to origin/vlm/direction-bench. Backup reminder: new file in `configs/`.
+
+## 2026-11-28  |  vlm  |  c78bc3f: linear probe on frozen 8B hidden states (branch vlm/direction-bench)
+- Advances: plan 2026-11-27 (better VLM, then better gate), step 2. `vlm/probe.py`, `tests/test_vlm_probe.py`. Data flights pushed (`41e9d5d`, job 45143); features extracted on the HPC (job 46090: 4960 frames, 120 logs, 886 s).
+- Sanity check: `.venv/bin/python -m pytest -q` on the laptop: 243 passed, 1 skipped.
+- Unblocked: probe training on the HPC (CPU). Still blocked: closed-loop val sweep with the probe as judge (needs a probe judge class), L3 gate.
+- Not pushed. Backup reminder: no `configs/` change in this commit.

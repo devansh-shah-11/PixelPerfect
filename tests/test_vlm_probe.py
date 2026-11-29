@@ -61,6 +61,12 @@ def test_run_separates_readable_hazard_and_writes_outputs(tmp_path):
     assert (tmp_path / "probe" / "probe.pkl").exists() and (tmp_path / "probe" / "report.md").exists()
 
 
+def test_cli_takes_string_paths(tmp_path):
+    feat, res = _features(tmp_path, n_seeds=10)
+    P.main(["--features", str(feat), "--results", str(res), "--out", str(tmp_path / "cli"), "--layers", "-1"])
+    assert (tmp_path / "cli" / "report.json").exists()
+
+
 def test_run_refuses_test_split(tmp_path):
     feat, res = _features(tmp_path, n_seeds=4)
     lines = (feat / "index.jsonl").read_text().splitlines()

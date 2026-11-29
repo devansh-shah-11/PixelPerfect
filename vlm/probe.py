@@ -153,7 +153,7 @@ def run(features: str | Path, results: str | Path, out: str | Path, layers: Sequ
         d_clear: float = 30.0, grid: Sequence[float] = C_GRID) -> dict[str, Any]:
     from vlm.features import load, read_index
 
-    out = Path(out)
+    features, out = Path(features), Path(out)
     out.mkdir(parents=True, exist_ok=True)
     index = read_index(features)
     if any(r.get("split") == "test" for r in index):
