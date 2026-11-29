@@ -265,3 +265,9 @@
 - Sanity check: `.venv/bin/python -m pytest -q` on the laptop: 233 passed, 1 skipped.
 - Unblocked: v3 sweep rerun and the lateral scan on the HPC. Still blocked: any change for the `return`-leg crashes (needs the per-flight logs), D22 record.
 - Not pushed. Backup reminder: no `configs/` change in this commit.
+
+## 2026-11-27  |  vlm  |  bd5e44a: per-call VLM logging, tube truth, frame stride, hidden-state extraction (branch vlm/direction-bench)
+- Advances: plan 2026-11-27 (better VLM, then better gate), steps 0 and 1. `extra["vlm_calls"]` (offline truth class per call), `FrameRecord.scenery_min_gt`, `LoopConfig.save_every`, `vlm/features.py`, `configs/sweeps/airsim_cone_vlm_data.yaml` (60 train seeds, never + always, every 5th frame saved).
+- Sanity check: `.venv/bin/python -m pytest -q` on the laptop: 239 passed, 1 skipped.
+- Unblocked: data flights and feature extraction on the HPC. Still blocked: probe training (needs the features), L3 gate (needs the probe), finals (moved ~1 week; team agreement pending).
+- Pushed to origin/vlm/direction-bench. Backup reminder: new file in `configs/`.
