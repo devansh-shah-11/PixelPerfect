@@ -12,15 +12,13 @@ Backends:
   the best overlapping box's confidence and can be tuned like the 8B's.
 * ``ultralytics_api``: Ultralytics VLM1 (``vlm-2b`` / ``vlm-4b``), HOSTED ONLY: every frame is uploaded to
   ``api.ultralytics.com`` with the user's API key from the environment (``ULTRALYTICS_API_KEY``; never in configs or
-  git). It returns no confidences (their benchmark ranks boxes by the order listed), so the score is ``1 / (1 + rank)``
-  of the first overlapping box: 1.0 when it is listed first, 0 when no box overlaps.
+  git). It returns no confidences, so every box scores 1.0: yes when a box overlaps the path (within ``near_m``), else 0.
 
 Which image the detector sees (``view``): ``full`` = the camera frame (not the tinted overlay); ``crop`` = the corridor
 plus a margin, enlarged ``upscale`` times, so 1 to 2 px wires become 4 to 8 px (the reason ``vlm.overlay`` makes a crop).
 
-[UNVERIFIED until the first live run] the hosted API's request form and response schema: the platform page shows
-``data={"model": ..., "classes": [...]}`` and "a box for each object in the YOLO response format" without the schema;
-``parse_api_response`` accepts the shapes listed there and raises with the raw reply otherwise. Check with
+The hosted API's request and reply match the platform's example (checked 2026-12-07: ``data={"model", "classes"}``,
+``files={"file"}``, reply ``{"images": [{"results": [{"name", "class", "box": {"x1", ...}}]}]}``). Try one frame with
 ``python -m vlm.detector_judge --image <png> --backend ultralytics_api`` before any batch run.
 
 No ground truth is used here (CLAUDE.md rule 5): the judge sees only the RGB frame.
@@ -105,12 +103,14 @@ def corridor_score(dets: Sequence[Detection], box: Box, depth: np.ndarray | None
 
 
 def parse_api_response(reply: Any, classes: Sequence[str]) -> list[Detection]:
-    """Detections from the hosted API's JSON, ranked as listed (score ``1 / (1 + rank)``; no confidences are returned).
+    """Detections from the hosted API's JSON. It returns no confidences, so every box scores 1.0: the order of the
+    list follows the order of ``classes`` (Ultralytics' example reply, 2026-12-07), not certainty, so it is no score.
+    The hosted VLM is a yes/no detector; the distance cut-off (``near_m``) gives its operating points.
 
-    Accepted shapes [UNVERIFIED, see module doc]: ``{"images": [{"results": [...]}]}``, ``{"results": [...]}``,
+    Shapes: ``{"images": [{"results": [...]}]}`` (the documented one), also ``{"results": [...]}``,
     ``{"data": [...]}`` or a bare list; each item has ``box`` = ``{"x1", "y1", "x2", "y2"}`` or ``[x1, y1, x2, y2]``
     (or ``xyxy``), and ``name`` or ``class`` (an index into ``classes``). A ``confidence`` field, if present, is kept
-    instead of the rank score."""
+    instead."""
     items: Any = reply
     if isinstance(items, dict):
         if "images" in items and items["images"]:
@@ -120,7 +120,7 @@ def parse_api_response(reply: Any, classes: Sequence[str]) -> list[Detection]:
     if not isinstance(items, list):
         raise ValueError(f"unrecognised API reply (no list of detections): {json.dumps(reply)[:500]}")
     dets: list[Detection] = []
-    for rank, it in enumerate(items):
+    for it in items:
         b = it.get("box", it.get("xyxy", it.get("bbox")))
         if isinstance(b, dict):
             x0, y0, x1, y1 = (float(b[k]) for k in ("x1", "y1", "x2", "y2"))
@@ -131,7 +131,7 @@ def parse_api_response(reply: Any, classes: Sequence[str]) -> list[Detection]:
         label = it.get("name")
         if label is None and isinstance(it.get("class"), int) and 0 <= it["class"] < len(classes):
             label = classes[it["class"]]
-        score = float(it["confidence"]) if it.get("confidence") is not None else 1.0 / (1 + rank)
+        score = float(it["confidence"]) if it.get("confidence") is not None else 1.0
         dets.append((x0, y0, x1, y1, score, str(label)))
     return dets
 
@@ -207,8 +207,10 @@ class DetectorJudge:
         resp = requests.post(API_URL, headers={"Authorization": f"Bearer {key}"},
                              data={"model": self.model, "classes": list(self.classes)},
                              files={"file": ("frame.png", buf.getvalue(), "image/png")}, timeout=self.timeout_s)
-        resp.raise_for_status()
-        return parse_api_response(resp.json(), self.classes)
+        if resp.status_code != 200:
+            raise RuntimeError(f"Ultralytics API {resp.status_code}: {resp.text[:500]}")
+        self.last_raw = resp.json()
+        return parse_api_response(self.last_raw, self.classes)
 
     # ---- the judge interface ---------------------------------------------------------------------------------
 
@@ -237,7 +239,7 @@ class DetectorJudge:
         return s, latency
 
     def ask(self, image: np.ndarray, path_overlay: np.ndarray | None = None, crop: np.ndarray | None = None) -> VLMAnswer:
-        """``confidence`` is the corridor score (a detector confidence, or the hosted API's rank score), not a logit."""
+        """``confidence`` is the corridor score (a detector confidence, or 1.0 for a hosted-API box), not a logit."""
         s, latency = self.score(image)
         return VLMAnswer(answer=bool(s > self.tau), confidence=float(s), latency_s=float(latency))
 
@@ -258,7 +260,11 @@ def main(argv: list[str] | None = None) -> None:
     model = a.model or {"yoloe": "yoloe-26s-seg.pt", "yolo_world": "yolov8s-worldv2.pt", "ultralytics_api": "vlm-2b"}[a.backend]
     j = DetectorJudge(backend=a.backend, model=model, view=a.view, tau=a.tau)
     rgb = np.asarray(Image.open(a.image).convert("RGB"))
-    ans = j.ask(rgb)
+    try:
+        ans = j.ask(rgb)
+    finally:
+        if getattr(j, "last_raw", None) is not None:
+            print("raw reply:", json.dumps(j.last_raw)[:3000])
     print(f"{j.name}: answer {'yes' if ans.answer else 'no'}, corridor score {ans.confidence:.3f}, {ans.latency_s:.2f} s")
     for d in j.last_detections:
         print(f"  {d[5]:14s} score {d[4]:.3f} box {[round(v) for v in d[:4]]}{'  <- in path' if d is j.last_hit else ''}")
