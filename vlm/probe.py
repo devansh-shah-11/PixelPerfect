@@ -175,7 +175,10 @@ def run(features: str | Path, results: str | Path, out: str | Path, layers: Sequ
     lab = [lb_k if k else (None, None) for lb_k, k in zip(lab, keep)]
     y = np.array([lb for lb, _ in lab if lb is not None], dtype=int)
     kinds = np.array([k for lb, k in lab if lb is not None])
-    rows = [r for r, k in zip(index, keep) if k]
+    if len(set(y.tolist())) < 2:
+        raise SystemExit(f"only one class left (hazard {int(y.sum())}, clear {int((y == 0).sum())}) with d_pos {d_pos}, "
+                         f"d_clear {d_clear}, max_alt {max_alt}: loosen the filter (e.g. a smaller --d-clear)")
+    rows =[r for r, k in zip(index, keep) if k]
     seeds = np.array([int(r["seed"]) for r in rows])
     poses = np.array([pose.get(r["episode"], -1) for r in rows])
     est = depth_estimates(rows)

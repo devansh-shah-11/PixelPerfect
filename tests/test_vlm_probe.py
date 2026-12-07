@@ -3,6 +3,7 @@ import json
 import math
 
 import numpy as np
+import pytest
 
 from vlm import probe as P
 
@@ -95,3 +96,5 @@ def test_max_alt_drops_high_frames_and_reports_height_and_family(tmp_path):
     assert set(fam) == {"wire_1cm_axis_z", "glass_pane_alpha20"} and all(v["n"] > 0 for v in fam.values())
     md = (tmp_path / "low" / "report.md").read_text()
     assert "at or below 3.0 m" in md and "height only" in md and "recall by family" in md
+    with pytest.raises(SystemExit, match="only one class"):
+        P.run(feat, res, tmp_path / "none", layers=[-1], grid=(0.1,), max_alt=0.5)  # nothing left at all
