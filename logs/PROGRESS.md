@@ -277,3 +277,10 @@
 - Sanity check: `.venv/bin/python -m pytest -q` on the laptop: 243 passed, 1 skipped.
 - Unblocked: probe training on the HPC (CPU). Still blocked: closed-loop val sweep with the probe as judge (needs a probe judge class), L3 gate.
 - Not pushed. Backup reminder: no `configs/` change in this commit.
+
+## 2026-12-07  |  cd62dfa  |  vlm: probe judge (frozen 8B + trained head), ground-free clear labels (branch vlm/direction-bench)
+- Also merged PP's `B/ultralytics-vlm` (fast-forward to d247b49): detector judges, a clean negative result (D18 ablation row).
+- Advances: plan 2026-11-27 steps 2 and 3 (probe trained and wired as a judge); M5 curve input. Probe on depth-missed train frames: AUROC 0.91, recall 0.82 at FPR 0.15 (8B score 0.29).
+- Sanity check: `.venv/bin/python -m pytest -q` on the laptop: 258 passed, 1 skipped.
+- Unblocked: sweep v4 (`configs/sweeps/airsim_cone_vlm_probe.yaml`, A100, ~6 h). Still blocked: v4 needs an A100 slot and `probe.json` on the cluster (push first).
+- Not pushed. Backup reminder: new file in `configs/`.
