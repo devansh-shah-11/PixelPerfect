@@ -54,6 +54,11 @@ def make_judge(name: str, **kw: Any) -> tuple[Any, str]:
             kw["invert"] = key in INVERTED_PROMPTS
         j = QwenVLJudge(**kw)  # model_id may carry a quantization suffix, e.g. "...-8B-Instruct@4bit"
         return j, _slug_model(j.spec)
+    if name == "detector":  # open-vocabulary detector as the slow system (vlm/detector_judge.py)
+        from vlm.detector_judge import DetectorJudge
+
+        j = DetectorJudge(**{**kw, "classes": tuple(kw["classes"])} if "classes" in kw else kw)
+        return j, j.name
     raise ValueError(f"unknown judge {name!r}")
 
 
