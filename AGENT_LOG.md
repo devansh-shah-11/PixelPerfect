@@ -810,3 +810,11 @@
 - Evidence (plumbing only, not a result): YOLOE-26s on 5 frames cut from `results/vlm_examples/qwen3-vl-2b_raw` (train bank frames, path box drawn): 0.04 to 0.11 s per frame on the laptop CPU; in every frame the box over the path was the background building (answer yes on the "none" frame too); no wire found; the placed box not named "box".
 - Assumptions: [UNVERIFIED] hosted API request form and reply schema (parser accepts the shapes the page implies; raw reply printed by the CLI); numpy input to ultralytics is read as BGR (converted).
 - Follow-ups: a 2D box carries no distance, so far buildings count as "in the path" (same failure as the 8B); step 2 needs a distance cue (e.g. fast-stack depth inside the box) and scoring on DS's data-flight frames with the probe's labels. Hosted VLM1 waits for PP's API key decision.
+
+## 2026-12-06 (session PP)  |  vlm  |  Option 2 step 2: distance check for the detector and the frame-bank benchmark
+- Member: PP
+- Request: "keep going and get the best"; status of both meeting options (1: read-out on the 8B, DS's `vlm/probe.py`; 2: Ultralytics detection, PP).
+- Action (laptop, `B/ultralytics-vlm`): `DetectorJudge.set_depth` + `near_m` (a box counts only if the fast stack's ESTIMATED depth under it, 10th percentile inside the path, is nearer; depth cleared after each ask); boxes reported in camera-frame pixels for both views; `eval/run_episode.py` passes `est.depth` to judges that take it. `vlm.eval_bank --detectors BACKEND:MODEL:VIEW` asks detectors once per frame with DA2 depth and stores every box over the path with its depth (`dets`); `vlm/detector_report.py` scores 8 variants (near any/8/15/30 m x all/placed classes) exactly like the VLMs, with the 8B "both" rows on the same frames.
+- Decisions: distance from the fast stack's own estimate, not ground truth (rule 5); variants scored offline from stored boxes so one HPC pass serves all; variants picked on val only.
+- Evidence: pytest 252 passed, 1 failed (pre-existing laptop ImportError); `detector_report` end to end on the 8B rows with fake detector rows (plumbing only).
+- Follow-ups: HPC run on the bank (3,698 train+val frames); option 1 run by PP from DS's features if DS has not (asked).

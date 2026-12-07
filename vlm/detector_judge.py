@@ -49,7 +49,7 @@ DEFAULT_CLASSES: tuple[str, ...] = (
 )
 API_URL = "https://api.ultralytics.com/v1/predict"
 
-Detection = tuple[float, float, float, float, float, str]  # x0, y0, x1, y1 (pixels of the image sent), score, label
+Detection = tuple[float, float, float, float, float, str]  # x0, y0, x1, y1 (pixels of the camera frame), score, label
 
 
 def overlaps(det: Detection, box: Box) -> bool:
@@ -62,6 +62,11 @@ def overlaps(det: Detection, box: Box) -> bool:
 def crop_with_box(rgb: np.ndarray, box: Box, margin: float = 0.5, upscale: int = 4) -> tuple[np.ndarray, Box]:
     """The corridor plus ``margin`` (as ``vlm.overlay.crop_region``), enlarged ``upscale`` times, and where the
     corridor box lies inside that crop."""
+    crop, inner, _ = _crop(rgb, box, margin, upscale)
+    return crop, inner
+
+
+def _crop(rgb: np.ndarray, box: Box, margin: float, upscale: int) -> tuple[np.ndarray, Box, tuple[int, int]]:
     r0, r1, c0, c1 = box
     h, w = rgb.shape[:2]
     mr, mc = int(round(margin * (r1 - r0))), int(round(margin * (c1 - c0)))
@@ -70,12 +75,29 @@ def crop_with_box(rgb: np.ndarray, box: Box, margin: float = 0.5, upscale: int =
     if upscale > 1:
         crop = np.asarray(Image.fromarray(crop).resize((crop.shape[1] * upscale, crop.shape[0] * upscale), Image.BICUBIC))
     inner = ((r0 - rr0) * upscale, (r1 - rr0) * upscale, (c0 - cc0) * upscale, (c1 - cc0) * upscale)
-    return np.ascontiguousarray(crop), inner
+    return np.ascontiguousarray(crop), inner, (rr0, cc0)
 
 
-def corridor_score(dets: Sequence[Detection], box: Box) -> tuple[float, Detection | None]:
-    """Best score among detections that overlap the corridor (0 and None when none does)."""
+def box_depth(det: Detection, box: Box, depth: np.ndarray, q: float = 10.0) -> float:
+    """``q``-th percentile of the estimated depth where the detection overlaps the corridor (metres): how far the fast
+    stack thinks the detected thing is. A low percentile, so a near part counts even if the box also covers sky."""
+    r0, r1, c0, c1 = box
+    x0, y0, x1, y1 = det[:4]
+    ra, rb = max(r0, int(np.floor(y0))), min(r1, int(np.ceil(y1)))
+    ca, cb = max(c0, int(np.floor(x0))), min(c1, int(np.ceil(x1)))
+    patch = depth[ra:rb, ca:cb]
+    return float(np.percentile(patch, q)) if patch.size else float("inf")
+
+
+def corridor_score(dets: Sequence[Detection], box: Box, depth: np.ndarray | None = None,
+                   near_m: float | None = None) -> tuple[float, Detection | None]:
+    """Best score among detections that overlap the corridor (0 and None when none does). With ``near_m`` and an
+    estimated ``depth``, only detections the fast stack puts nearer than ``near_m`` count."""
     hits = [d for d in dets if overlaps(d, box)]
+    if near_m is not None:
+        if depth is None:
+            raise ValueError("near_m needs the fast stack's depth (set_depth)")
+        hits = [d for d in hits if box_depth(d, box, depth) < near_m]
     if not hits:
         return 0.0, None
     best = max(hits, key=lambda d: d[4])
@@ -124,6 +146,7 @@ class DetectorJudge:
     model: str = "yoloe-26s-seg.pt"
     classes: tuple[str, ...] = DEFAULT_CLASSES
     tau: float = 0.25
+    near_m: float | None = None  # keep only boxes the fast stack's depth puts nearer than this (None: any distance)
     conf: float = 0.05  # local detectors drop boxes below this before the corridor test
     view: str = "crop"
     margin: float = 0.5
@@ -135,6 +158,8 @@ class DetectorJudge:
     last_direction: str | None = field(default=None, init=False)  # read by eval.run_episode; a detector names no side
     last_detections: list[Detection] = field(default_factory=list, init=False, repr=False)
     last_hit: Detection | None = field(default=None, init=False, repr=False)
+    last_corridor: list[tuple] = field(default_factory=list, init=False, repr=False)  # boxes over the path + their depth
+    _depth: np.ndarray | None = field(default=None, init=False, repr=False)
 
     def __post_init__(self) -> None:
         if self.backend not in ("yoloe", "yolo_world", "ultralytics_api"):
@@ -187,16 +212,28 @@ class DetectorJudge:
 
     # ---- the judge interface ---------------------------------------------------------------------------------
 
+    def set_depth(self, depth: np.ndarray | None) -> None:
+        """The fast stack's ESTIMATED depth for the frame about to be asked (never ground truth, rule 5); used by
+        ``near_m`` and recorded per box. Cleared after each ``ask``."""
+        self._depth = depth
+
     def score(self, image: np.ndarray) -> tuple[float, float]:
-        """(corridor score, seconds) for one RGB frame; also sets ``last_detections`` and ``last_hit``."""
+        """(corridor score, seconds) for one RGB frame. Sets ``last_detections`` (all boxes, in camera-frame pixels),
+        ``last_hit`` and ``last_corridor`` (boxes over the path, each with the depth the fast stack gives it)."""
         self._load()
         box = corridor_box(image.shape)
-        img, box = crop_with_box(image, box, self.margin, self.upscale) if self.view == "crop" else (image, box)
         start = time.perf_counter()
-        dets = self.detect(img)
+        if self.view == "crop":
+            img, _, (oy, ox) = _crop(image, box, self.margin, self.upscale)
+            k = float(self.upscale)
+            dets = [(ox + a / k, oy + b / k, ox + c / k, oy + d / k, s, n) for a, b, c, d, s, n in self.detect(img)]
+        else:
+            dets = list(self.detect(image))
         latency = time.perf_counter() - start
-        self.last_detections = list(dets)
-        s, self.last_hit = corridor_score(dets, box)
+        depth, self._depth = self._depth, None
+        self.last_detections = dets
+        self.last_corridor = [(*d, box_depth(d, box, depth) if depth is not None else None) for d in dets if overlaps(d, box)]
+        s, self.last_hit = corridor_score(dets, box, depth, self.near_m)
         return s, latency
 
     def ask(self, image: np.ndarray, path_overlay: np.ndarray | None = None, crop: np.ndarray | None = None) -> VLMAnswer:

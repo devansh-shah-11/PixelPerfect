@@ -80,3 +80,68 @@ def test_factory_and_fork():
     assert fork_judge(j, 101000, 3) is j  # no random draws, so forks share the loaded model
     with pytest.raises(ValueError):
         DetectorJudge(backend="sam")
+
+
+def test_distance_check_uses_the_fast_stacks_depth():
+    from vlm.detector_judge import box_depth
+
+    img = frame()
+    depth = np.full((H, W), 50.0, dtype=np.float32)  # far background everywhere
+    depth[100:120, 195:205] = 5.0  # something near, inside the path
+    building = (150, 60, 260, 140, 0.8, "building")  # big box over the path, mostly far
+    pole = (194, 95, 206, 125, 0.4, "pole")
+    box = corridor_box(img.shape)
+    assert box_depth(pole, box, depth) == 5.0 and box_depth((300, 0, 390, 50, 0.9, "tree"), box, depth) == float("inf")
+    j = DetectorJudge(detect=lambda im: [building, pole], view="full", tau=0.25, near_m=8.0)
+    j.set_depth(depth)
+    a = j.ask(img)
+    # the building's box also covers the near pixels, so its 10th percentile is near too: both count, best score wins
+    assert a.answer and j.last_hit[5] == "building" and len(j.last_corridor) == 2
+    far = depth.copy()
+    far[100:120, 195:205] = 50.0
+    j.set_depth(far)
+    assert not j.ask(img).answer  # everything in the path is far: no
+    assert all(c[6] == 50.0 for c in j.last_corridor)
+    with pytest.raises(ValueError, match="set_depth"):
+        j.ask(img)  # depth is cleared after each ask, so a stale map is never reused
+    # crop view: detections come back in camera-frame pixels
+    jc = DetectorJudge(detect=lambda im: [(80, 88, 240, 268, 0.5, "wall")], view="crop")  # exactly the inner corridor in the crop
+    jc.ask(img)
+    assert [round(v) for v in jc.last_detections[0][:4]] == [180, 90, 220, 135]
+
+
+def test_bank_benchmark_runs_a_detector_with_depth_and_stores_boxes(tmp_path):
+    """vlm.eval_bank with a detector judge on the tiny fake bank of tests/test_eval_bank.py, a fake depth model,
+    then vlm.detector_report's variants: the distance cut-off acts on the stored boxes without a rerun."""
+    from tests.test_eval_bank import bank as bank_fixture  # noqa: F401  (fixture factory below)
+    from vlm.detector_report import variant_score, variants
+    from vlm.eval_bank import evaluate, select_frames
+
+    import inspect
+
+    b, split_path, _ = inspect.unwrap(bank_fixture)(tmp_path)
+    frames = select_frames(b, split_path, ("train", "val"))
+
+    class FakeDepth:
+        calls = 0
+
+        def perceive(self, rgb):
+            FakeDepth.calls += 1
+            d = np.full(rgb.shape[:2], 40.0, dtype=np.float32)
+            d[100:120, 190:210] = 6.0
+            return type("E", (), {"depth": d})()
+
+    def detect(img):  # one near pole and one far building, both over the path
+        return [(192, 100, 208, 118, 0.6, "pole"), (100, 40, 300, 95, 0.9, "building")]
+
+    j = DetectorJudge(detect=detect, view="full")
+    rows = evaluate({"det": j}, b, frames, tmp_path / "rows.jsonl", ("both", "raw"), depth_stack=FakeDepth())
+    assert len(rows) == len(frames) and {r["condition"] for r in rows} == {"both"}  # prompt conditions skipped
+    assert FakeDepth.calls == len(frames)
+    dets = rows[0]["dets"]
+    assert [d[5] for d in dets] == ["pole", "building"] and dets[0][6] == 6.0 and dets[1][6] == 40.0
+    assert variant_score(dets, None, None) == 0.9 and variant_score(dets, 15.0, None) == 0.6 and variant_score(dets, 8.0, {"wire"}) == 0.0
+    v = variants(rows)
+    assert len(v) == len(rows) * 8 and {r["model"] for r in v} >= {"det nearany all", "det near15 placed"}
+    with pytest.raises(ValueError, match="depth_stack"):
+        evaluate({"det2": DetectorJudge(detect=detect)}, b, frames, tmp_path / "rows2.jsonl", ("both",))

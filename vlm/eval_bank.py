@@ -153,8 +153,14 @@ def evaluate(
     examples_dir: str | Path | None = None,
     n_examples: int = 6,
     hfov_deg: float = HFOV_DEG,
+    depth_stack: Any = None,
 ) -> list[dict[str, Any]]:
     """Ask every (model, condition) about every frame not yet in ``out_path``; return all rows, old and new.
+
+    A detector judge (``vlm.detector_judge``, it has ``set_depth``) is asked once per frame, under condition
+    "both" only (the prompt conditions do not apply), after it is given ``depth_stack``'s ESTIMATED depth for the
+    frame; its row also stores every box over the path with that depth (``dets``), so distance cut-offs can be
+    scored afterwards without a rerun.
 
     Frame-major: each frame is loaded and rendered once and asked under every
     model and condition, so all judges stay loaded together (2B + 8B peak about
@@ -171,7 +177,11 @@ def evaluate(
     rows = read_rows(out_path)
     done = {(r["model"], r["condition"], r["stem"]) for r in rows}
     sheets = {(m, c): ExampleSheet(Path(examples_dir) / f"{_slug(m)}_{c}", n_examples) for m in judges for c in conditions} if examples_dir else {}
-    todo = [fr for fr in frames if any((m, c, fr["stem"]) not in done for m in judges for c in conditions)]
+    is_det = {m: hasattr(j, "set_depth") for m, j in judges.items()}
+    conds = {m: ("both",) if is_det[m] else conditions for m in judges}
+    if any(is_det.values()) and depth_stack is None:
+        raise ValueError("detector judges need depth_stack (the fast stack) for their distance check")
+    todo = [fr for fr in frames if any((m, c, fr["stem"]) not in done for m in judges for c in conds[m])]
     print(f"[{time.strftime('%H:%M:%S')}] {len(frames)} frames, {len(todo)} with work left; {len(judges)} model(s) x {len(conditions)} condition(s)", flush=True)
 
     with open(out_path, "a") as f:
@@ -180,14 +190,18 @@ def evaluate(
             gt = ground_truth(bank, fr, hfov_deg)
             rgb = load_rgb(bank, stem)
             overlay, crop = render(rgb)
+            est_depth = depth_stack.perceive(rgb).depth if any(is_det.values()) else None
             for model_name, judge in judges.items():
-                for cond in conditions:
+                for cond in conds[model_name]:
                     if (model_name, cond, stem) in done:
                         continue
                     use_overlay, use_crop, prompt_key = CONDITIONS[cond]
-                    judge.use_overlay, judge.use_crop = use_overlay, use_crop
-                    judge.prompt = prompt_text(prompt_key, use_overlay)
-                    judge.invert = prompt_key in INVERTED_PROMPTS  # "yes" means clear: confidence > 0 must still mean obstacle
+                    if is_det[model_name]:
+                        judge.set_depth(est_depth)
+                    else:
+                        judge.use_overlay, judge.use_crop = use_overlay, use_crop
+                        judge.prompt = prompt_text(prompt_key, use_overlay)
+                        judge.invert = prompt_key in INVERTED_PROMPTS  # "yes" means clear: confidence > 0 must still mean obstacle
                     ans = judge.ask(rgb, overlay, crop)
                     row = {
                         "model": model_name, "condition": cond, "prompt": prompt_key, "stem": stem, "split": fr["split"],
@@ -199,6 +213,8 @@ def evaluate(
                         "gt_along_m": fr.get("gt_along_m"), "gt_lateral_m": fr.get("gt_lateral_m"), "meta_in_window": gt["meta_in_window"],
                         "answer": bool(ans.answer), "confidence": round(float(ans.confidence), 4), "latency_s": round(float(ans.latency_s), 4),
                     }
+                    if is_det[model_name]:  # x0, y0, x1, y1, score, label, estimated depth (p10) of each box over the path
+                        row["dets"] = [[round(float(v), 2) for v in c[:5]] + [c[5], round(float(c[6]), 2)] for c in judge.last_corridor]
                     f.write(json.dumps(row) + "\n")
                     rows.append(row)
                     if sheets:
@@ -596,6 +612,9 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--stride", type=int, default=3, help="keep every k-th step of a flight (neighbours are near-duplicates)")
     p.add_argument("--models", nargs="+", default=[DEFAULT_MODEL, REFERENCE_MODEL],
                    help="model specs; add @4bit or @8bit for a bitsandbytes-quantized variant (D22)")
+    p.add_argument("--detectors", nargs="+", default=[], metavar="BACKEND:MODEL:VIEW",
+                   help="detector judges instead of the VLMs, e.g. yoloe:yoloe-26s-seg.pt:crop (vlm.detector_judge); run with the "
+                        "detector environment, and score variants with vlm.detector_report")
     p.add_argument("--one-at-a-time", action="store_true", help="load one model, evaluate it, free it (needed when the variants do not fit the GPU together)")
     p.add_argument("--conditions", nargs="+", default=list(CONDITIONS), choices=list(CONDITIONS))
     p.add_argument("--d-pos", type=float, default=15.0)
@@ -621,13 +640,25 @@ def main(argv: list[str] | None = None) -> None:
     else:
         if not args.bank:
             raise SystemExit("--bank is required unless --summarize-only")
-        from vlm.judge import QwenVLJudge
-
         frames = select_frames(args.bank, args.split, args.splits, args.stride, args.per_type, args.seed)
         start, outcome, rows = time.time(), "failed", []
+        if args.detectors:
+            from perception.depth_anything import DepthAnythingV2
+            from vlm.detector_judge import DetectorJudge
+
+            def make(spec: str) -> Any:
+                backend, model, view = spec.split(":")
+                return DetectorJudge(backend=backend, model=model, view=view)
+
+            models, depth_stack = args.detectors, DepthAnythingV2()  # the fast stack's depth model, as in flight
+        else:
+            from vlm.judge import QwenVLJudge
+
+            models, depth_stack = args.models, None
+            make = lambda m: QwenVLJudge(model_id=m, dtype=args.dtype)  # noqa: E731
         try:
-            rows = evaluate_models(args.models, lambda m: QwenVLJudge(model_id=m, dtype=args.dtype), args.one_at_a_time, args.bank, frames,
-                                   args.out, conditions=args.conditions, examples_dir=args.examples, n_examples=args.n_examples, hfov_deg=args.hfov)
+            rows = evaluate_models(models, make, args.one_at_a_time, args.bank, frames, args.out, conditions=args.conditions,
+                                   examples_dir=args.examples, n_examples=args.n_examples, hfov_deg=args.hfov, depth_stack=depth_stack)
             outcome = "success"
         finally:
             _log_run(args, len(rows), time.time() - start, outcome)

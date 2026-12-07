@@ -268,6 +268,8 @@ def run_episode(scenario: Scenario, sim: Any, stack: Any, controller: Any, polic
                     judge.set_truth(truth_family, crosses, side=side)
                 else:
                     judge.set_truth(truth_family, crosses)
+            if hasattr(judge, "set_depth"):  # a detector judge checks distance with the fast stack's estimate (rule 5)
+                judge.set_depth(est.depth)
             a = judge.ask(obs.rgb, overlay, crop)
             answer, conf, lat = bool(a.answer), float(a.confidence), float(a.latency_s)
             latencies.append(lat)
