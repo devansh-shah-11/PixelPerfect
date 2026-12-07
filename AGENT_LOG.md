@@ -818,3 +818,12 @@
 - Decisions: distance from the fast stack's own estimate, not ground truth (rule 5); variants scored offline from stored boxes so one HPC pass serves all; variants picked on val only.
 - Evidence: pytest 252 passed, 1 failed (pre-existing laptop ImportError); `detector_report` end to end on the 8B rows with fake detector rows (plumbing only).
 - Follow-ups: HPC run on the bank (3,698 train+val frames); option 1 run by PP from DS's features if DS has not (asked).
+
+## 2026-12-07 (session PP)  |  vlm  |  Option 1 run by PP: probe on the 8B hidden state; height check added
+- Member: PP
+- Request: run DS's `vlm/probe.py` (option 1) ourselves; then "add the filter".
+- Run: HPC CPU job 61842 (n2c48m24, 1559 s, exit 0), worktree `/scratch/psp8502/pp-probe` at `origin/vlm/direction-bench` 120714a, features read-only from `/scratch/dns5508/PixelPerfect/results/vlm_features/qwen8b` (DS's 60 train data flights, Qwen3-VL-8B), out `results/vlm_probe/qwen8b` (PP scratch).
+- Evidence: 2,543 labelled frames (49 placed, 440 scenery, 2,054 clear). Seed CV AUROC 0.981 / 0.983 / 0.981 (layers -1 / -9 / -18) vs the 8B's yes/no 0.584; recall at FPR 0.15: 0.98 vs 0.26. Held-out pose 0.94 to 0.95. On frames depth missed: 0.978 vs 0.593, recall 0.97 vs 0.28.
+- Doubt (assistant, from the index on the laptop): clear frames are 1,928 always-ask vs 19 never-ask, median height 8.1 m vs 2.35 m for hazards; height alone gives AUROC ~0.66, so the probe may partly read camera height. Not a leak of ground truth, but a confound. Placed n=49 counts a frame as placed only when the placed hazard is nearer than scenery.
+- Action (laptop, `B/ultralytics-vlm`): `vlm/probe.py --max-alt` (keep frames at or below a height), a height-only baseline row, and recall per placed family; test added. Not yet rerun.
+- Follow-ups: rerun with `--max-alt 3.0`; if recall at FPR 0.15 stays >= 0.6 (D23), wire the probe into the flight loop as the slow system.

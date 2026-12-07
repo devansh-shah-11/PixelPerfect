@@ -77,3 +77,21 @@ def test_run_refuses_test_split(tmp_path):
     except SystemExit:
         return
     raise AssertionError("test-split frames were accepted")
+
+
+def test_max_alt_drops_high_frames_and_reports_height_and_family(tmp_path):
+    feat, res = _features(tmp_path, n_seeds=12)
+    lines = [json.loads(x) for x in (feat / "index.jsonl").read_text().splitlines()]
+    for i, r in enumerate(lines):  # clear frames high up, hazards at cruise height: height alone separates them
+        r["alt"] = 2.2 if r["family"] else (8.0 if i % 2 else 2.2)
+        if r["family"] and i % 2:
+            r["family"] = "glass_pane_alpha20"
+    (feat / "index.jsonl").write_text("".join(json.dumps(r) + "\n" for r in lines))
+    full = P.run(feat, res, tmp_path / "all", layers=[-1], grid=(0.1,))
+    low = P.run(feat, res, tmp_path / "low", layers=[-1], grid=(0.1,), max_alt=3.0)
+    assert low["n_labelled"] < full["n_labelled"] and low["max_alt"] == 3.0
+    assert full["height_only"]["seed_cv"]["auroc"] > 0.7 > low["height_only"]["seed_cv"]["auroc"]
+    fam = low["layers"]["-1"]["seed_cv"]["per_family"]
+    assert set(fam) == {"wire_1cm_axis_z", "glass_pane_alpha20"} and all(v["n"] > 0 for v in fam.values())
+    md = (tmp_path / "low" / "report.md").read_text()
+    assert "at or below 3.0 m" in md and "height only" in md and "recall by family" in md

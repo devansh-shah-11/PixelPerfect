@@ -134,23 +134,33 @@ def out_of_fold(X: np.ndarray, y: np.ndarray, seeds: np.ndarray, test_sets: list
 
 
 def summarize(y: np.ndarray, s: np.ndarray, seeds: np.ndarray, kinds: np.ndarray,
-              subset: np.ndarray | None = None) -> dict[str, Any]:
-    """AUROC [seed-bootstrap CI], recall at FPR 0.15 and per-type recall at that cut, on rows with a score."""
+              subset: np.ndarray | None = None, families: np.ndarray | None = None) -> dict[str, Any]:
+    """AUROC [seed-bootstrap CI], recall at FPR 0.15 and per-type recall at that cut, on rows with a score.
+    With ``families``, also recall per family of the placed hazards (wire, glass, box, ...) at the same cut."""
     m = ~np.isnan(s) if subset is None else (~np.isnan(s) & subset)
     y, s, seeds, kinds = y[m], s[m], seeds[m], kinds[m]
+    fam = families[m] if families is not None else None
     if not 0 < y.sum() < y.size:
         return {"n": int(y.size), "pos": int(y.sum())}
     cut = cut_at_fpr(y, s, D23_FPR)
     lo, hi = auroc_ci(y, s, seeds)
     per = {k: {"n": int((kinds == k).sum()), "recall": float((s[kinds == k] > cut).mean())}
            for k in ("placed", "scenery") if (kinds == k).any()}
-    return {"n": int(y.size), "pos": int(y.sum()), "pos_seeds": len(set(seeds[y == 1])), "auroc": auroc(y, s),
-            "auroc_ci": [lo, hi], "cut": cut, "fpr": float((s[y == 0] > cut).mean()),
-            "recall": float((s[y == 1] > cut).mean()), "per_type": per}
+    out = {"n": int(y.size), "pos": int(y.sum()), "pos_seeds": len(set(seeds[y == 1])), "auroc": auroc(y, s),
+           "auroc_ci": [lo, hi], "cut": cut, "fpr": float((s[y == 0] > cut).mean()),
+           "recall": float((s[y == 1] > cut).mean()), "per_type": per}
+    if fam is not None:
+        placed = kinds == "placed"
+        out["per_family"] = {str(f): {"n": int((placed & (fam == f)).sum()), "recall": float((s[placed & (fam == f)] > cut).mean())}
+                             for f in sorted(set(fam[placed]))}
+    return out
 
 
 def run(features: str | Path, results: str | Path, out: str | Path, layers: Sequence[int], d_pos: float = 8.0,
-        d_clear: float = 30.0, grid: Sequence[float] = C_GRID) -> dict[str, Any]:
+        d_clear: float = 30.0, grid: Sequence[float] = C_GRID, max_alt: float | None = None) -> dict[str, Any]:
+    """``max_alt``: keep only frames at or below this height (m). The data flights' clear frames are mostly from
+    always-ask flights after a climb (median 8.1 m) and their hazard frames at cruise height (2.35 m), so the camera
+    height alone separates them partly (AUROC ~0.66); this checks the probe without that cue."""
     from vlm.features import load, read_index
 
     features, out = Path(features), Path(out)
@@ -160,7 +170,9 @@ def run(features: str | Path, results: str | Path, out: str | Path, layers: Sequ
         raise SystemExit("test-split frames in the feature index: probe data is train/val only")
     pose = poses_of(results)
     lab = [label(r, d_pos, d_clear) for r in index]
-    keep = np.array([lb is not None for lb, _ in lab])
+    keep = np.array([lb is not None and (max_alt is None or (r.get("alt") is not None and float(r["alt"]) <= max_alt))
+                     for r, (lb, _) in zip(index, lab)])
+    lab = [lb_k if k else (None, None) for lb_k, k in zip(lab, keep)]
     y = np.array([lb for lb, _ in lab if lb is not None], dtype=int)
     kinds = np.array([k for lb, k in lab if lb is not None])
     rows = [r for r, k in zip(index, keep) if k]
@@ -169,16 +181,22 @@ def run(features: str | Path, results: str | Path, out: str | Path, layers: Sequ
     est = depth_estimates(rows)
     missed = np.array([est.get((r["episode"], r["t"]), -math.inf) >= d_pos for r in rows]) if est else None
     vlm_score = np.array([float(r["score"]) for r in rows])
+    has_alt = all(r.get("alt") is not None for r in rows)
+    alt_score = -np.array([float(r["alt"]) for r in rows]) if has_alt else None  # baseline: lower camera = hazard
+    fams = np.array([str(r.get("family")) for r in rows])
     seed_sets = _folds(seeds, 5)
     pose_sets = [np.flatnonzero(poses == p) for p in sorted(set(poses))]
 
     report: dict[str, Any] = {
-        "features": str(features), "d_pos": d_pos, "d_clear": d_clear, "n_frames": len(index), "n_labelled": int(y.size),
+        "features": str(features), "d_pos": d_pos, "d_clear": d_clear, "max_alt": max_alt, "n_frames": len(index), "n_labelled": int(y.size),
         "pos": int(y.sum()), "by_type": {k: int((kinds == k).sum()) for k in ("placed", "scenery", "clear")},
         "n_seeds": len(set(seeds)), "poses": {int(p): int((poses == p).sum()) for p in sorted(set(poses))},
         "depth_missed_known": missed is not None,
-        "vlm_score": {"seed_cv": summarize(y, vlm_score, seeds, kinds),
-                      **({"depth_missed": summarize(y, vlm_score, seeds, kinds, missed)} if missed is not None else {})},
+        "vlm_score": {"seed_cv": summarize(y, vlm_score, seeds, kinds, families=fams),
+                      **({"depth_missed": summarize(y, vlm_score, seeds, kinds, missed, fams)} if missed is not None else {})},
+        **({"height_only": {"seed_cv": summarize(y, alt_score, seeds, kinds),
+                            **({"depth_missed": summarize(y, alt_score, seeds, kinds, missed)} if missed is not None else {})}}
+           if alt_score is not None else {}),
         "layers": {},
     }
     oof: dict[int, np.ndarray] = {}
@@ -189,10 +207,10 @@ def run(features: str | Path, results: str | Path, out: str | Path, layers: Sequ
         s_pose, c_pose = out_of_fold(X, y, seeds, pose_sets, grid)
         oof[layer] = s_seed
         per_pose = {int(p): summarize(y, s_pose, seeds, kinds, poses == p).get("auroc") for p in sorted(set(poses))}
-        entry = {"seed_cv": summarize(y, s_seed, seeds, kinds), "pose_cv": summarize(y, s_pose, seeds, kinds),
+        entry = {"seed_cv": summarize(y, s_seed, seeds, kinds, families=fams), "pose_cv": summarize(y, s_pose, seeds, kinds),
                  "pose_cv_auroc_per_pose": per_pose, "c_seed_folds": c_seed, "c_pose_folds": c_pose}
         if missed is not None:
-            entry["depth_missed"] = summarize(y, s_seed, seeds, kinds, missed)
+            entry["depth_missed"] = summarize(y, s_seed, seeds, kinds, missed, fams)
         a = entry["seed_cv"].get("auroc", float("nan"))
         entry["leak_flag"] = bool(a == a and a > LEAK_AUROC)
         report["layers"][str(layer)] = entry
@@ -224,9 +242,11 @@ def _fmt(e: dict[str, Any]) -> str:
 def to_markdown(rep: dict[str, Any]) -> str:
     head = "| scorer | AUROC [95% CI, seeds] | recall @ FPR 0.15 | FPR | recall per type | frames |\n|---|---|---|---|---|---|\n"
     lines = [f"# VLM probe, d_pos {rep['d_pos']} m, clear {rep['d_clear']} m\n",
+             (f"Frames at or below {rep['max_alt']} m only.\n" if rep.get("max_alt") is not None else ""),
              f"{rep['n_labelled']} labelled frames of {rep['n_frames']} ({rep['by_type']}), {rep['n_seeds']} train seeds, "
              f"poses {rep['poses']}. Best layer {rep['best_layer']} (picked on seed-CV AUROC), C {rep['final_c']}.\n",
-             "## Seed-grouped CV (5 folds)\n", head + f"| VLM yes/no score {_fmt(rep['vlm_score']['seed_cv'])}"]
+             "## Seed-grouped CV (5 folds)\n", head + f"| VLM yes/no score {_fmt(rep['vlm_score']['seed_cv'])}"
+             + (f"\n| height only (lower = hazard) {_fmt(rep['height_only']['seed_cv'])}" if "height_only" in rep else "")]
     for L, e in rep["layers"].items():
         lines.append(f"| probe layer {L}{' LEAK?' if e['leak_flag'] else ''} {_fmt(e['seed_cv'])}")
     lines.append("\n## Leave one start pose out\n")
@@ -236,11 +256,20 @@ def to_markdown(rep: dict[str, Any]) -> str:
     lines.append("\nAUROC per held-out pose: " + "; ".join(f"layer {L}: {e['pose_cv_auroc_per_pose']}" for L, e in rep["layers"].items()))
     if rep["depth_missed_known"]:
         lines.append("\n## Frames depth missed (estimate clear at d_pos; what the gate sends)\n")
-        lines.append(head + f"| VLM yes/no score {_fmt(rep['vlm_score']['depth_missed'])}")
+        lines.append(head + f"| VLM yes/no score {_fmt(rep['vlm_score']['depth_missed'])}"
+                     + (f"\n| height only (lower = hazard) {_fmt(rep['height_only']['depth_missed'])}" if "height_only" in rep else ""))
         for L, e in rep["layers"].items():
             lines.append(f"| probe layer {L} {_fmt(e['depth_missed'])}")
     else:
         lines.append("\nDepth-missed subset not computed: the per-flight logs were not readable here.")
+    fam_rows = [(f"probe layer {L}", e.get(key, {})) for L, e in rep["layers"].items() for key in ("seed_cv",)]
+    fam_rows += [("probe layer " + str(L) + ", depth missed", e.get("depth_missed", {})) for L, e in rep["layers"].items()]
+    fam_rows = [("VLM yes/no score", rep["vlm_score"]["seed_cv"])] + fam_rows
+    if any("per_family" in e for _, e in fam_rows):
+        lines.append("\n## Placed hazards: recall by family at the same cut (FPR 0.15)\n")
+        for name, e in fam_rows:
+            if "per_family" in e:
+                lines.append(f"- {name}: " + ", ".join(f"{f} {v['recall']:.2f} (n={v['n']})" for f, v in e["per_family"].items()))
     lines.append("\nD23 pass: recall >= 0.60 at FPR <= 0.15. Train seeds only; val is for the closed-loop sweep.\n")
     return "\n".join(lines)
 
@@ -253,9 +282,10 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--layers", type=int, nargs="+", default=[-1, -9, -18])
     p.add_argument("--d-pos", type=float, default=8.0)
     p.add_argument("--d-clear", type=float, default=30.0)
+    p.add_argument("--max-alt", type=float, default=None, help="keep only frames at or below this height (m): removes the height cue")
     a = p.parse_args(argv)
     start = time.time()
-    rep = run(a.features, a.results, a.out, a.layers, a.d_pos, a.d_clear)
+    rep = run(a.features, a.results, a.out, a.layers, a.d_pos, a.d_clear, max_alt=a.max_alt)
     print(to_markdown(rep))
     print(f"done in {time.time() - start:.0f} s -> {a.out}")
 
