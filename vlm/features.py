@@ -40,6 +40,17 @@ def _path(p: str) -> Path:
     return q if q.is_absolute() else REPO / q
 
 
+def use_flight_inputs(judge: Any) -> None:
+    """Set the judge to the inputs the features are extracted with (condition "both": path overlay + crop and its
+    prompt). A probe trained on these features must see the same inputs at run time (``vlm.probe_judge``)."""
+    from vlm.judge import INVERTED_PROMPTS, prompt_text
+
+    use_overlay, use_crop, prompt_key = CONDITIONS["both"]
+    judge.use_overlay, judge.use_crop = use_overlay, use_crop
+    judge.prompt = prompt_text(prompt_key, use_overlay)
+    judge.invert = prompt_key in INVERTED_PROMPTS
+
+
 def saved_frames(log_paths: Iterable[Path]) -> Iterable[dict[str, Any]]:
     """Frame records with a saved picture, from per-flight logs (``flights/<episode>.jsonl`` or ``<video>/flight.jsonl``)."""
     for lp in log_paths:
@@ -60,7 +71,6 @@ def extract(judge: Any, log_paths: Sequence[Path], out: str | Path, layers: Sequ
             load_rgb=None, load_depth=None) -> int:
     """Run the judge over every saved frame not yet in ``out``; returns the number of new frames."""
     from perception.depth_utils import corridor_min
-    from vlm.judge import INVERTED_PROMPTS, prompt_text
     from vlm.overlay import render
 
     if load_rgb is None:
@@ -74,10 +84,7 @@ def extract(judge: Any, log_paths: Sequence[Path], out: str | Path, layers: Sequ
     index = read_index(out)
     done = {(r["episode"], r["t"]) for r in index}
     shard_no = 1 + max((r["shard"] for r in index), default=-1)
-    use_overlay, use_crop, prompt_key = CONDITIONS["both"]
-    judge.use_overlay, judge.use_crop = use_overlay, use_crop
-    judge.prompt = prompt_text(prompt_key, use_overlay)
-    judge.invert = prompt_key in INVERTED_PROMPTS
+    use_flight_inputs(judge)
     rows: list[dict[str, Any]] = []
     vecs: dict[int, list[np.ndarray]] = {i: [] for i in layers}
     n = 0

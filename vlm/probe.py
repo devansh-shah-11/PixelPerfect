@@ -47,15 +47,24 @@ def _num(x: Any) -> float:
     return math.inf if x is None else float(x)
 
 
-def label(row: dict[str, Any], d_pos: float, d_clear: float) -> tuple[int | None, str | None]:
-    """(label, kind) of one index row; kind is "placed", "scenery" or "clear"; label None = left out."""
+def label(row: dict[str, Any], d_pos: float, d_clear: float,
+          clear_ignores_ground: bool = False) -> tuple[int | None, str | None]:
+    """(label, kind) of one index row; kind is "placed", "scenery" or "clear"; label None = left out.
+
+    ``clear_ignores_ground``: "clear" means no placed obstacle and no flight-tube scenery within ``d_clear``, whatever
+    the ground does. By default a ground hit inside ``d_clear`` blocks "clear" too, and at cruise height (~2.3 m) the
+    corridor always meets the ground within ~28 m, so no cruise frame can be clear and the camera height alone
+    separates the classes (laptop probe run 2026-12-07, AGENT_LOG). ``d_placed`` is the min over placed boxes and the
+    ground (``sim.raycast.corridor_truth``), so an obstacle farther than the ground hit is hidden; on the data flights
+    the nearest ground hit is 10.3 m, so no hazard under 8 m is hidden, but one between the ground hit and ``d_clear``
+    can be labelled clear."""
     placed = _num(row.get("d_placed"))
     hazard_placed = placed if row.get("family") not in (None, "ground") else math.inf
     scenery = _num(row.get("d_scenery"))
     hazard = min(hazard_placed, scenery)
     if hazard < d_pos:
         return 1, ("scenery" if scenery <= hazard_placed else "placed")
-    if min(placed, scenery) >= d_clear:
+    if min(hazard_placed if clear_ignores_ground else placed, scenery) >= d_clear:
         return 0, "clear"
     return None, None
 
@@ -91,6 +100,22 @@ def _model(c: float):
     from sklearn.preprocessing import StandardScaler
 
     return make_pipeline(StandardScaler(), LogisticRegression(C=c, class_weight="balanced", max_iter=2000))
+
+
+def export_head(model: Any, **meta: Any) -> dict[str, Any]:
+    """The fitted scaler + logistic head as plain numbers (``probe.json``), so the flight job needs neither pickle nor
+    the laptop's sklearn version. ``head_score`` gives the same value as ``model.decision_function``."""
+    scaler, lr = model[0], model[-1]
+    return {**meta, "mean": scaler.mean_.tolist(), "scale": scaler.scale_.tolist(),
+            "coef": lr.coef_[0].tolist(), "intercept": float(lr.intercept_[0])}
+
+
+def head_score(head: dict[str, Any], h: np.ndarray) -> float:
+    """Probe score of one hidden-state vector. The vector is rounded to float16 first, as the training features were
+    stored (``vlm.features``), so run-time scores match the ones the cut was set on."""
+    x = np.asarray(h, dtype=np.float16).astype(np.float64)
+    z = (x - np.asarray(head["mean"])) / np.asarray(head["scale"])
+    return float(z @ np.asarray(head["coef"]) + head["intercept"])
 
 
 def _folds(groups: np.ndarray, k: int, seed: int = 0) -> list[np.ndarray]:
@@ -157,7 +182,8 @@ def summarize(y: np.ndarray, s: np.ndarray, seeds: np.ndarray, kinds: np.ndarray
 
 
 def run(features: str | Path, results: str | Path, out: str | Path, layers: Sequence[int], d_pos: float = 8.0,
-        d_clear: float = 30.0, grid: Sequence[float] = C_GRID, max_alt: float | None = None) -> dict[str, Any]:
+        d_clear: float = 30.0, grid: Sequence[float] = C_GRID, max_alt: float | None = None,
+        clear_ignores_ground: bool = False, model_id: str = "Qwen/Qwen3-VL-8B-Instruct") -> dict[str, Any]:
     """``max_alt``: keep only frames at or below this height (m). The data flights' clear frames are mostly from
     always-ask flights after a climb (median 8.1 m) and their hazard frames at cruise height (2.35 m), so the camera
     height alone separates them partly (AUROC ~0.66); this checks the probe without that cue."""
@@ -169,7 +195,7 @@ def run(features: str | Path, results: str | Path, out: str | Path, layers: Sequ
     if any(r.get("split") == "test" for r in index):
         raise SystemExit("test-split frames in the feature index: probe data is train/val only")
     pose = poses_of(results)
-    lab = [label(r, d_pos, d_clear) for r in index]
+    lab = [label(r, d_pos, d_clear, clear_ignores_ground) for r in index]
     keep = np.array([lb is not None and (max_alt is None or (r.get("alt") is not None and float(r["alt"]) <= max_alt))
                      for r, (lb, _) in zip(index, lab)])
     lab = [lb_k if k else (None, None) for lb_k, k in zip(lab, keep)]
@@ -191,7 +217,8 @@ def run(features: str | Path, results: str | Path, out: str | Path, layers: Sequ
     pose_sets = [np.flatnonzero(poses == p) for p in sorted(set(poses))]
 
     report: dict[str, Any] = {
-        "features": str(features), "d_pos": d_pos, "d_clear": d_clear, "max_alt": max_alt, "n_frames": len(index), "n_labelled": int(y.size),
+        "features": str(features), "d_pos": d_pos, "d_clear": d_clear, "max_alt": max_alt,
+        "clear_ignores_ground": clear_ignores_ground, "n_frames": len(index), "n_labelled": int(y.size),
         "pos": int(y.sum()), "by_type": {k: int((kinds == k).sum()) for k in ("placed", "scenery", "clear")},
         "n_seeds": len(set(seeds)), "poses": {int(p): int((poses == p).sum()) for p in sorted(set(poses))},
         "depth_missed_known": missed is not None,
@@ -229,6 +256,9 @@ def run(features: str | Path, results: str | Path, out: str | Path, layers: Sequ
     with open(out / "probe.pkl", "wb") as f:
         pickle.dump({"model": model, "layer": best, "cut": cut, "d_pos": d_pos, "d_clear": d_clear,
                      "features": str(features)}, f)
+    head = export_head(model, layer=best, cut=cut, model_id=model_id, d_pos=d_pos, d_clear=d_clear,
+                       clear_ignores_ground=clear_ignores_ground, max_alt=max_alt, c=c, features=str(features))
+    (out / "probe.json").write_text(json.dumps(head))
     (out / "report.json").write_text(json.dumps(report, indent=2))
     (out / "report.md").write_text(to_markdown(report))
     return report
@@ -246,6 +276,8 @@ def to_markdown(rep: dict[str, Any]) -> str:
     head = "| scorer | AUROC [95% CI, seeds] | recall @ FPR 0.15 | FPR | recall per type | frames |\n|---|---|---|---|---|---|\n"
     lines = [f"# VLM probe, d_pos {rep['d_pos']} m, clear {rep['d_clear']} m\n",
              (f"Frames at or below {rep['max_alt']} m only.\n" if rep.get("max_alt") is not None else ""),
+             ("Clear = no placed obstacle or flight-tube scenery within d_clear; the ground is ignored.\n"
+              if rep.get("clear_ignores_ground") else ""),
              f"{rep['n_labelled']} labelled frames of {rep['n_frames']} ({rep['by_type']}), {rep['n_seeds']} train seeds, "
              f"poses {rep['poses']}. Best layer {rep['best_layer']} (picked on seed-CV AUROC), C {rep['final_c']}.\n",
              "## Seed-grouped CV (5 folds)\n", head + f"| VLM yes/no score {_fmt(rep['vlm_score']['seed_cv'])}"
@@ -286,9 +318,14 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--d-pos", type=float, default=8.0)
     p.add_argument("--d-clear", type=float, default=30.0)
     p.add_argument("--max-alt", type=float, default=None, help="keep only frames at or below this height (m): removes the height cue")
+    p.add_argument("--model", default="Qwen/Qwen3-VL-8B-Instruct",
+                   help="the VLM the features came from (vlm.features --model); recorded in probe.json for the judge")
+    p.add_argument("--clear-ignores-ground", action="store_true",
+                   help="'clear' ignores the ground (else no cruise-height frame can be clear; see label())")
     a = p.parse_args(argv)
     start = time.time()
-    rep = run(a.features, a.results, a.out, a.layers, a.d_pos, a.d_clear, max_alt=a.max_alt)
+    rep = run(a.features, a.results, a.out, a.layers, a.d_pos, a.d_clear, max_alt=a.max_alt,
+              clear_ignores_ground=a.clear_ignores_ground, model_id=a.model)
     print(to_markdown(rep))
     print(f"done in {time.time() - start:.0f} s -> {a.out}")
 

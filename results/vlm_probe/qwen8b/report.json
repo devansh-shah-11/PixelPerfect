@@ -1,0 +1,650 @@
+{
+  "features": "results/vlm_features/qwen8b",
+  "d_pos": 8.0,
+  "d_clear": 30.0,
+  "max_alt": null,
+  "n_frames": 4960,
+  "n_labelled": 2543,
+  "pos": 489,
+  "by_type": {
+    "placed": 49,
+    "scenery": 440,
+    "clear": 2054
+  },
+  "n_seeds": 60,
+  "poses": {
+    "0": 317,
+    "1": 284,
+    "2": 682,
+    "3": 564,
+    "4": 312,
+    "5": 384
+  },
+  "depth_missed_known": true,
+  "vlm_score": {
+    "seed_cv": {
+      "n": 2543,
+      "pos": 489,
+      "pos_seeds": 54,
+      "auroc": 0.5842378480415289,
+      "auroc_ci": [
+        0.5039921559771483,
+        0.6597210159362555
+      ],
+      "cut": 1.5,
+      "fpr": 0.1460564751703992,
+      "recall": 0.261758691206544,
+      "per_type": {
+        "placed": {
+          "n": 49,
+          "recall": 0.14285714285714285
+        },
+        "scenery": {
+          "n": 440,
+          "recall": 0.275
+        }
+      },
+      "per_family": {
+        "box_1m_black": {
+          "n": 2,
+          "recall": 0.0
+        },
+        "box_1m_grey": {
+          "n": 3,
+          "recall": 0.0
+        },
+        "glass_pane_alpha20": {
+          "n": 32,
+          "recall": 0.15625
+        },
+        "pole_10cm_axis_y": {
+          "n": 1,
+          "recall": 1.0
+        },
+        "wall_white_featureless": {
+          "n": 4,
+          "recall": 0.25
+        },
+        "wire_1cm_axis_z": {
+          "n": 4,
+          "recall": 0.0
+        },
+        "wire_3cm_axis_z": {
+          "n": 3,
+          "recall": 0.0
+        }
+      }
+    },
+    "depth_missed": {
+      "n": 2417,
+      "pos": 368,
+      "pos_seeds": 54,
+      "auroc": 0.5928859783139178,
+      "auroc_ci": [
+        0.5223680630315178,
+        0.6611699731241208
+      ],
+      "cut": 1.5,
+      "fpr": 0.14592484138604198,
+      "recall": 0.27717391304347827,
+      "per_type": {
+        "placed": {
+          "n": 47,
+          "recall": 0.14893617021276595
+        },
+        "scenery": {
+          "n": 321,
+          "recall": 0.29595015576323985
+        }
+      },
+      "per_family": {
+        "box_1m_black": {
+          "n": 2,
+          "recall": 0.0
+        },
+        "box_1m_grey": {
+          "n": 3,
+          "recall": 0.0
+        },
+        "glass_pane_alpha20": {
+          "n": 32,
+          "recall": 0.15625
+        },
+        "pole_10cm_axis_y": {
+          "n": 1,
+          "recall": 1.0
+        },
+        "wall_white_featureless": {
+          "n": 2,
+          "recall": 0.5
+        },
+        "wire_1cm_axis_z": {
+          "n": 4,
+          "recall": 0.0
+        },
+        "wire_3cm_axis_z": {
+          "n": 3,
+          "recall": 0.0
+        }
+      }
+    }
+  },
+  "height_only": {
+    "seed_cv": {
+      "n": 2543,
+      "pos": 489,
+      "pos_seeds": 54,
+      "auroc": 0.6738410563059161,
+      "auroc_ci": [
+        0.5592907604397074,
+        0.8258878079099894
+      ],
+      "cut": -5.61,
+      "fpr": 0.14995131450827653,
+      "recall": 0.5828220858895705,
+      "per_type": {
+        "placed": {
+          "n": 49,
+          "recall": 0.9387755102040817
+        },
+        "scenery": {
+          "n": 440,
+          "recall": 0.5431818181818182
+        }
+      }
+    },
+    "depth_missed": {
+      "n": 2417,
+      "pos": 368,
+      "pos_seeds": 54,
+      "auroc": 0.8156709529569037,
+      "auroc_ci": [
+        0.7407456204497803,
+        0.8936351642467416
+      ],
+      "cut": -5.58,
+      "fpr": 0.1488530990727184,
+      "recall": 0.7364130434782609,
+      "per_type": {
+        "placed": {
+          "n": 47,
+          "recall": 0.9574468085106383
+        },
+        "scenery": {
+          "n": 321,
+          "recall": 0.7040498442367601
+        }
+      }
+    }
+  },
+  "layers": {
+    "-1": {
+      "seed_cv": {
+        "n": 2543,
+        "pos": 489,
+        "pos_seeds": 54,
+        "auroc": 0.9813909912923658,
+        "auroc_ci": [
+          0.9724679085454109,
+          0.988519372927709
+        ],
+        "cut": -2.128499984741211,
+        "fpr": 0.14995131450827653,
+        "recall": 0.9713701431492843,
+        "per_type": {
+          "placed": {
+            "n": 49,
+            "recall": 0.9795918367346939
+          },
+          "scenery": {
+            "n": 440,
+            "recall": 0.9704545454545455
+          }
+        },
+        "per_family": {
+          "box_1m_black": {
+            "n": 2,
+            "recall": 1.0
+          },
+          "box_1m_grey": {
+            "n": 3,
+            "recall": 1.0
+          },
+          "glass_pane_alpha20": {
+            "n": 32,
+            "recall": 0.96875
+          },
+          "pole_10cm_axis_y": {
+            "n": 1,
+            "recall": 1.0
+          },
+          "wall_white_featureless": {
+            "n": 4,
+            "recall": 1.0
+          },
+          "wire_1cm_axis_z": {
+            "n": 4,
+            "recall": 1.0
+          },
+          "wire_3cm_axis_z": {
+            "n": 3,
+            "recall": 1.0
+          }
+        }
+      },
+      "pose_cv": {
+        "n": 2543,
+        "pos": 489,
+        "pos_seeds": 54,
+        "auroc": 0.9485048874658256,
+        "auroc_ci": [
+          0.9338341993277076,
+          0.9617710650592654
+        ],
+        "cut": -1.573493480682373,
+        "fpr": 0.14995131450827653,
+        "recall": 0.8834355828220859,
+        "per_type": {
+          "placed": {
+            "n": 49,
+            "recall": 0.9183673469387755
+          },
+          "scenery": {
+            "n": 440,
+            "recall": 0.8795454545454545
+          }
+        }
+      },
+      "pose_cv_auroc_per_pose": {
+        "0": 0.9408795962509012,
+        "1": 0.9725167410714286,
+        "2": 0.9262416505063563,
+        "3": 0.9876367845117845,
+        "4": 0.9741644256626969,
+        "5": 0.9773681515617
+      },
+      "c_seed_folds": [
+        0.1,
+        0.01,
+        0.01,
+        0.01,
+        0.1
+      ],
+      "c_pose_folds": [
+        0.1,
+        0.1,
+        0.1,
+        0.1,
+        0.01,
+        0.1
+      ],
+      "depth_missed": {
+        "n": 2417,
+        "pos": 368,
+        "pos_seeds": 54,
+        "auroc": 0.9764002058268084,
+        "auroc_ci": [
+          0.9651012299754743,
+          0.9849356196498505
+        ],
+        "cut": -2.128499984741211,
+        "fpr": 0.1498291849682772,
+        "recall": 0.9619565217391305,
+        "per_type": {
+          "placed": {
+            "n": 47,
+            "recall": 0.9787234042553191
+          },
+          "scenery": {
+            "n": 321,
+            "recall": 0.9595015576323987
+          }
+        },
+        "per_family": {
+          "box_1m_black": {
+            "n": 2,
+            "recall": 1.0
+          },
+          "box_1m_grey": {
+            "n": 3,
+            "recall": 1.0
+          },
+          "glass_pane_alpha20": {
+            "n": 32,
+            "recall": 0.96875
+          },
+          "pole_10cm_axis_y": {
+            "n": 1,
+            "recall": 1.0
+          },
+          "wall_white_featureless": {
+            "n": 2,
+            "recall": 1.0
+          },
+          "wire_1cm_axis_z": {
+            "n": 4,
+            "recall": 1.0
+          },
+          "wire_3cm_axis_z": {
+            "n": 3,
+            "recall": 1.0
+          }
+        }
+      },
+      "leak_flag": false
+    },
+    "-9": {
+      "seed_cv": {
+        "n": 2543,
+        "pos": 489,
+        "pos_seeds": 54,
+        "auroc": 0.9825478939791279,
+        "auroc_ci": [
+          0.9751751108525835,
+          0.9884452406971923
+        ],
+        "cut": -1.806764841079712,
+        "fpr": 0.14995131450827653,
+        "recall": 0.9754601226993865,
+        "per_type": {
+          "placed": {
+            "n": 49,
+            "recall": 0.9795918367346939
+          },
+          "scenery": {
+            "n": 440,
+            "recall": 0.975
+          }
+        },
+        "per_family": {
+          "box_1m_black": {
+            "n": 2,
+            "recall": 1.0
+          },
+          "box_1m_grey": {
+            "n": 3,
+            "recall": 1.0
+          },
+          "glass_pane_alpha20": {
+            "n": 32,
+            "recall": 0.96875
+          },
+          "pole_10cm_axis_y": {
+            "n": 1,
+            "recall": 1.0
+          },
+          "wall_white_featureless": {
+            "n": 4,
+            "recall": 1.0
+          },
+          "wire_1cm_axis_z": {
+            "n": 4,
+            "recall": 1.0
+          },
+          "wire_3cm_axis_z": {
+            "n": 3,
+            "recall": 1.0
+          }
+        }
+      },
+      "pose_cv": {
+        "n": 2543,
+        "pos": 489,
+        "pos_seeds": 54,
+        "auroc": 0.9516231484081139,
+        "auroc_ci": [
+          0.939809470775781,
+          0.9633919006482844
+        ],
+        "cut": -0.6722829341888428,
+        "fpr": 0.14995131450827653,
+        "recall": 0.9079754601226994,
+        "per_type": {
+          "placed": {
+            "n": 49,
+            "recall": 0.9183673469387755
+          },
+          "scenery": {
+            "n": 440,
+            "recall": 0.9068181818181819
+          }
+        }
+      },
+      "pose_cv_auroc_per_pose": {
+        "0": 0.8951774413201955,
+        "1": 0.9817243303571429,
+        "2": 0.9466575091575091,
+        "3": 0.9879524410774411,
+        "4": 0.970226661544372,
+        "5": 0.9798259088581669
+      },
+      "c_seed_folds": [
+        0.01,
+        0.01,
+        0.01,
+        0.01,
+        0.01
+      ],
+      "c_pose_folds": [
+        0.01,
+        0.01,
+        0.01,
+        0.01,
+        0.01,
+        0.01
+      ],
+      "depth_missed": {
+        "n": 2417,
+        "pos": 368,
+        "pos_seeds": 54,
+        "auroc": 0.9781547732722219,
+        "auroc_ci": [
+          0.9690057657935154,
+          0.9856856776814796
+        ],
+        "cut": -1.7909964323043823,
+        "fpr": 0.1498291849682772,
+        "recall": 0.967391304347826,
+        "per_type": {
+          "placed": {
+            "n": 47,
+            "recall": 0.9787234042553191
+          },
+          "scenery": {
+            "n": 321,
+            "recall": 0.9657320872274143
+          }
+        },
+        "per_family": {
+          "box_1m_black": {
+            "n": 2,
+            "recall": 1.0
+          },
+          "box_1m_grey": {
+            "n": 3,
+            "recall": 1.0
+          },
+          "glass_pane_alpha20": {
+            "n": 32,
+            "recall": 0.96875
+          },
+          "pole_10cm_axis_y": {
+            "n": 1,
+            "recall": 1.0
+          },
+          "wall_white_featureless": {
+            "n": 2,
+            "recall": 1.0
+          },
+          "wire_1cm_axis_z": {
+            "n": 4,
+            "recall": 1.0
+          },
+          "wire_3cm_axis_z": {
+            "n": 3,
+            "recall": 1.0
+          }
+        }
+      },
+      "leak_flag": false
+    },
+    "-18": {
+      "seed_cv": {
+        "n": 2543,
+        "pos": 489,
+        "pos_seeds": 54,
+        "auroc": 0.9773607485419242,
+        "auroc_ci": [
+          0.9661578431251739,
+          0.986014034971746
+        ],
+        "cut": -2.2368664741516113,
+        "fpr": 0.14995131450827653,
+        "recall": 0.9693251533742331,
+        "per_type": {
+          "placed": {
+            "n": 49,
+            "recall": 0.9591836734693877
+          },
+          "scenery": {
+            "n": 440,
+            "recall": 0.9704545454545455
+          }
+        },
+        "per_family": {
+          "box_1m_black": {
+            "n": 2,
+            "recall": 1.0
+          },
+          "box_1m_grey": {
+            "n": 3,
+            "recall": 1.0
+          },
+          "glass_pane_alpha20": {
+            "n": 32,
+            "recall": 1.0
+          },
+          "pole_10cm_axis_y": {
+            "n": 1,
+            "recall": 1.0
+          },
+          "wall_white_featureless": {
+            "n": 4,
+            "recall": 0.5
+          },
+          "wire_1cm_axis_z": {
+            "n": 4,
+            "recall": 1.0
+          },
+          "wire_3cm_axis_z": {
+            "n": 3,
+            "recall": 1.0
+          }
+        }
+      },
+      "pose_cv": {
+        "n": 2543,
+        "pos": 489,
+        "pos_seeds": 54,
+        "auroc": 0.9381913290044068,
+        "auroc_ci": [
+          0.9202724249124682,
+          0.9543308437441566
+        ],
+        "cut": -1.7818799018859863,
+        "fpr": 0.14995131450827653,
+        "recall": 0.8977505112474438,
+        "per_type": {
+          "placed": {
+            "n": 49,
+            "recall": 0.9591836734693877
+          },
+          "scenery": {
+            "n": 440,
+            "recall": 0.8909090909090909
+          }
+        }
+      },
+      "pose_cv_auroc_per_pose": {
+        "0": 0.9575823119442441,
+        "1": 0.9373604910714286,
+        "2": 0.9198987287222581,
+        "3": 0.9867950336700337,
+        "4": 0.975509028044564,
+        "5": 0.9710872162485066
+      },
+      "c_seed_folds": [
+        0.01,
+        0.01,
+        0.1,
+        0.001,
+        0.1
+      ],
+      "c_pose_folds": [
+        0.01,
+        0.01,
+        0.1,
+        0.1,
+        0.01,
+        0.01
+      ],
+      "depth_missed": {
+        "n": 2417,
+        "pos": 368,
+        "pos_seeds": 54,
+        "auroc": 0.9711033483990069,
+        "auroc_ci": [
+          0.9590714185946742,
+          0.9819179463126277
+        ],
+        "cut": -2.2396531105041504,
+        "fpr": 0.1498291849682772,
+        "recall": 0.9592391304347826,
+        "per_type": {
+          "placed": {
+            "n": 47,
+            "recall": 0.9574468085106383
+          },
+          "scenery": {
+            "n": 321,
+            "recall": 0.9595015576323987
+          }
+        },
+        "per_family": {
+          "box_1m_black": {
+            "n": 2,
+            "recall": 1.0
+          },
+          "box_1m_grey": {
+            "n": 3,
+            "recall": 1.0
+          },
+          "glass_pane_alpha20": {
+            "n": 32,
+            "recall": 1.0
+          },
+          "pole_10cm_axis_y": {
+            "n": 1,
+            "recall": 1.0
+          },
+          "wall_white_featureless": {
+            "n": 2,
+            "recall": 0.0
+          },
+          "wire_1cm_axis_z": {
+            "n": 4,
+            "recall": 1.0
+          },
+          "wire_3cm_axis_z": {
+            "n": 3,
+            "recall": 1.0
+          }
+        }
+      },
+      "leak_flag": false
+    }
+  },
+  "best_layer": -9,
+  "final_c": 0.01,
+  "final_cut": -1.806764841079712
+}

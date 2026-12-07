@@ -17,6 +17,16 @@ def test_label_classes_and_left_out_band():
     assert P.label({"d_placed": 3.0, "family": "ground", "d_scenery": 40.0}, 8, 30) == (None, None)
 
 
+def test_clear_can_ignore_the_ground():
+    ground = {"d_placed": 20.0, "family": None, "d_scenery": 45.0}  # cruise height: the corridor meets the ground at 20 m
+    assert P.label(ground, 8, 30) == (None, None)
+    assert P.label(ground, 8, 30, clear_ignores_ground=True) == (0, "clear")
+    # hazards and the left-out band do not change
+    assert P.label({"d_placed": 5.0, "family": "wire_1cm_axis_z", "d_scenery": math.inf}, 8, 30, True) == (1, "placed")
+    assert P.label({"d_placed": 15.0, "family": "box_1m_grey", "d_scenery": 40.0}, 8, 30, True) == (None, None)
+    assert P.label({"d_placed": 20.0, "family": None, "d_scenery": 12.0}, 8, 30, True) == (None, None)
+
+
 def test_folds_keep_whole_seeds():
     groups = np.repeat(np.arange(10), 3)
     folds = P._folds(groups, 5)
