@@ -1,7 +1,7 @@
 """Score detector judges on the frame bank, side by side with the VLMs (option 2 of the 2026-12-03 meeting).
 
-    python -m vlm.detector_report --rows results/detector_eval.jsonl --vlm results/vlm_eval.jsonl \\
-        --run results/bank_runs/da2_small.jsonl --out results/detector_eval
+    python -m vlm.detector_report --rows results/detector_eval.jsonl results/vlm1_2b_eval.jsonl \\
+        --vlm results/vlm_eval.jsonl --run results/bank_runs/da2_small.jsonl --out results/detector_eval
 
 ``vlm.eval_bank --detectors`` stores, per frame, every box over the drawn path with the fast stack's estimated depth
 under it (``dets``). This rebuilds the detector's score for several variants without rerunning the detector:
@@ -13,6 +13,9 @@ Each variant is scored exactly like the VLMs (``vlm.eval_bank.summarize``): cut 
 reported on train, recall per obstacle type with flight-resampled intervals, and, with ``--run``, recall on the frames
 the fast stack itself misses (the frames the gate would send). The VLM rows (condition "both", the flight setting)
 are added for comparison. Variants are many and all are reported: pick on val, not on the train column.
+
+Several ``--rows`` files (e.g. local detectors on the whole bank, the hosted VLM1 on a sample) are scored on the frames
+every detector model has, so all rows compare on one set.
 """
 from __future__ import annotations
 
@@ -49,9 +52,17 @@ def variants(rows: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+def common_frames(rows: Sequence[dict[str, Any]]) -> set[str]:
+    """Frames (stems) that every model in ``rows`` has a row for."""
+    by_model: dict[str, set[str]] = {}
+    for r in rows:
+        by_model.setdefault(r["model"], set()).add(r["stem"])
+    return set.intersection(*by_model.values()) if by_model else set()
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("--rows", required=True, help="vlm.eval_bank --detectors output (JSONL)")
+    p.add_argument("--rows", required=True, nargs="+", help="vlm.eval_bank --detectors output (JSONL), one or more")
     p.add_argument("--vlm", help="vlm.eval_bank rows of the VLMs, for comparison (condition 'both' is used)")
     p.add_argument("--run", help="perception.run_bank JSONL: adds recall on the fast stack's own misses")
     p.add_argument("--d-pos", type=float, default=15.0)
@@ -59,11 +70,11 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--d-safe", type=float, default=8.0)
     p.add_argument("--out", required=True, help="output stem: writes <out>.report.md and <out>.summary.json")
     a = p.parse_args(argv)
-    det_rows = read_rows(a.rows)
-    rows = variants(det_rows)
+    det_rows = [r for f in a.rows for r in read_rows(f) if "dets" in r]
+    stems = common_frames(det_rows)
+    rows = variants([r for r in det_rows if r["stem"] in stems])
     if not rows:
-        raise SystemExit(f"no detector rows (with 'dets') in {a.rows}")
-    stems = {r["stem"] for r in det_rows}
+        raise SystemExit(f"no detector rows (with 'dets') on frames common to all models in {a.rows}")
     if a.vlm:  # the same frames only, so every model is scored on one set
         rows += [r for r in read_rows(a.vlm) if r["condition"] == "both" and r["stem"] in stems]
     summary = summarize(rows, a.d_pos, a.d_neg)

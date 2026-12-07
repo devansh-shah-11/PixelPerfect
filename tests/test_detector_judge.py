@@ -54,12 +54,12 @@ def test_answer_is_yes_only_for_a_box_in_the_path_above_tau():
     assert full.ask(frame()).answer and full.last_direction is None
 
 
-def test_api_reply_shapes_and_rank_scores():
+def test_api_reply_shapes_and_scores():
     classes = ("wire", "pole")
     nested = {"images": [{"results": [{"name": "pole", "box": {"x1": 1, "y1": 2, "x2": 3, "y2": 4}},
                                       {"class": 0, "box": [5, 6, 7, 8]}]}]}
     d = parse_api_response(nested, classes)
-    assert d == [(1.0, 2.0, 3.0, 4.0, 1.0, "pole"), (5.0, 6.0, 7.0, 8.0, 0.5, "wire")]  # earlier listed = higher score
+    assert d == [(1.0, 2.0, 3.0, 4.0, 1.0, "pole"), (5.0, 6.0, 7.0, 8.0, 1.0, "wire")]  # no confidences: every box scores 1
     assert parse_api_response([{"name": "wire", "xyxy": [0, 0, 1, 1], "confidence": 0.7}], classes)[0][4] == 0.7
     assert parse_api_response({"results": []}, classes) == []
     with pytest.raises(ValueError, match="unrecognised"):
@@ -143,5 +143,8 @@ def test_bank_benchmark_runs_a_detector_with_depth_and_stores_boxes(tmp_path):
     assert variant_score(dets, None, None) == 0.9 and variant_score(dets, 15.0, None) == 0.6 and variant_score(dets, 8.0, {"wire"}) == 0.0
     v = variants(rows)
     assert len(v) == len(rows) * 8 and {r["model"] for r in v} >= {"det nearany all", "det near15 placed"}
+    from vlm.detector_report import common_frames
+
+    assert common_frames(rows + [{**rows[0], "model": "other"}]) == {rows[0]["stem"]}  # only frames all models have
     with pytest.raises(ValueError, match="depth_stack"):
         evaluate({"det2": DetectorJudge(detect=detect)}, b, frames, tmp_path / "rows2.jsonl", ("both",))
