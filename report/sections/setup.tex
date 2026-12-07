@@ -1,0 +1,30 @@
+% Simulator and setup. Owner: A (Devansh). About 1 page.
+% Sources: hpc/instructions.md \S3.5 (capability runs), AGENT_LOG M4.1/M4.2 (job 33776), sim/scenario.py,
+% sim/geometry.py, control/rules.py, configs/sweeps/airsim_cone_vlm_probe.yaml, configs/seeds.yaml (D24).
+\section{Simulator and setup}
+\label{sec:setup}
+
+\paragraph{Simulator.}
+\todo{Project AirSim v1.0.1, headless on one A100 (D21, deviation from D3). Paused stepping: paused time does not move,
+each 100\,ms step is exact (job 33776, M4.2). Collision is our own swept-sphere check against known obstacle
+geometry (sim/geometry.py); hits on map scenery come from true depth.}
+
+\paragraph{What renders and what does not.}
+\todo{Facts that shape the experiments (M4.1, job 33776): 1\,cm and 3\,cm horizontal wires appear in segmentation and
+true depth at 3/6/10\,m; a vertical 1\,cm wire does not (likely sub-pixel); glass is invisible to depth and segmentation;
+weather in the bank is unusable, so no weather results.}
+
+\paragraph{Courses and seeds.}
+\todo{Cone layout: 3 to 8 obstacles, 5\,m apart, $p_{\text{in path}}=0.35$, families (wire 1/3\,cm, pole, boxes, white
+wall, glass, ball), six start poses in CityEnviron. Seeds frozen in configs/seeds.yaml (1000/500/500, checksum
+167283b229d0, D24); split by seed; val for tuning, test once. Scenario freeze: \todo{checksum after freeze}.}
+
+\paragraph{Fast stack and controller.}
+\todo{Depth Anything V2-Small metric (depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf); corridor minimum;
+rule controller with $\dsafe = 8$\,m, five actions, bounded evasion and climb (control/rules.py). Fast-stack
+quality on the frame bank (M1.9) in one sentence.}
+
+\paragraph{Cost of asking.}
+\todo{Pause, ask, then brake and hold for $d$ seconds of simulated time (D10, D11); $d=1$\,s in the main grid.
+Measured A100 latency is far lower (8B: 0.089\,s median, job 33341), so $d$ stands for onboard or shared compute;
+say this plainly.}

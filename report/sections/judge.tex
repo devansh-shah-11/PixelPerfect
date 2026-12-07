@@ -1,0 +1,35 @@
+% The slow system (judge). Owner: C (Sarvesh), with DS for the probe and PP for the detectors. About 1.25 pages.
+% Sources: results/vlm_eval.report.md (jobs 33620, 35102), results/detector_full.report.md + detector_sample (PP),
+% results/vlm_probe/*/report.md (laptop, 2026-12-07, commit cd62dfa), AGENT_LOG 2026-11-28 (8B yes-rate in flight).
+% D18: the slow system is swappable; this section is about the slow system, \cref{sec:gate} about when to ask it.
+\section{The slow system: what can the VLM tell us?}
+\label{sec:judge}
+
+\subsection{The question}
+\todo{One yes/no question about the drawn flight path: path overlay + full-resolution corridor crop (vlm/overlay.py),
+prompt ``cross''. Score = logit(yes) $-$ logit(no), one forward pass (D8). Qwen3-VL-2B and 8B.}
+
+\subsection{On saved frames, the VLM sees thin obstacles}
+\todo{Frame-bank table (D23): recall on the frames the fast stack misses, at a val-tuned cut. 8B AUROC 0.89, recall
+0.79 at FPR 0.14; 2B 0.75 / 0.44 (results/detector\_full.summary.json, fast\_misses). Caveat: the cut is tuned on val
+and the recall pools train+val frames. By type: small things seen, surfaces that fill the view missed.}
+
+\subsection{In flight, its answer is near-uninformative}
+\todo{1893 calls on 60 train data flights: yes on $\sim$80\% whatever is ahead; AUROC placed vs.\ clear 0.58
+(AGENT\_LOG 2026-11-28). Why the bank and the flight disagree: flight calls come from evade/return/climb phases at
+other heights and views. \todo{one figure: yes-rate by truth class}.}
+
+\subsection{A probe on the frozen hidden state}
+\todo{Logistic head on the 8B's last-token hidden state (layers $-1$, $-9$, $-18$), labels from simulator truth offline
+(hazard $<8$\,m vs.\ nothing within 30\,m), 5-fold seed CV and leave-one-start-pose-out (vlm/probe.py).}
+\todo{The confound and its fix, a short honest paragraph: with ``clear'' requiring no ground within 30\,m, no
+cruise-height frame could be clear and camera height alone reached AUROC 0.99 at $\le$4\,m; clear now ignores the
+ground (results/vlm\_probe/qwen8b vs.\ qwen8b\_ig).}
+\todo{Table, depth-missed train frames, recall at FPR 0.15: 8B score 0.61 AUROC / 0.29 recall; height only 0.67 / 0.38;
+probe (layer $-9$) 0.91 / 0.82; cruise height ($\le$3\,m) 0.70/0.39, 0.55/0.14, 0.80/0.58; pose hold-out 0.86--0.88
+AUROC (results/vlm\_probe/qwen8b\_ig, qwen8b\_ig\_cruise).}
+
+\subsection{Open-vocabulary detectors do not replace it}
+\todo{YOLOE, YOLO-World, hosted Ultralytics VLM1 (PP, vlm/detector\_judge.py): with a distance cut from the fast
+stack's depth, recall on depth-missed frames $\approx 0$ (circular: the depth that missed ranges the box); without it a
+box always overlaps the corridor (FPR $\approx 1$). Reported as a negative result.}

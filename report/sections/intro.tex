@@ -1,0 +1,21 @@
+% Introduction. Owner: all (draft DS). About 1 page. Write after the results are in.
+\section{Introduction}
+\label{sec:intro}
+
+\todo{Problem. A drone decides several times a second whether to continue, climb, turn or stop. A fast monocular
+depth model (Depth Anything V2-Small) keeps up with flight but misses thin wires, poles and glass. A VLM understands
+the scene better but is too slow to ask on every frame.}
+
+\todo{Why this is a flight problem, not a text cascade: asking is not free. The drone brakes and holds for the delay
+$d$ (charged in simulated time, never zero, D10), so the cost of a question is distance and mission time.}
+
+\todo{Our approach in one paragraph + the decision-loop figure (frame $\to$ depth $\to$ controller; gate $\to$ ask?
+$\to$ VLM yes/no $\to$ avoid or continue). The VLM never flies the drone.}
+
+\todo{Contributions, 3 bullets, each tied to a result in \cref{sec:experiments}:
+(i) a learned gate for when to ask, compared at matched query rates with never / always / random / threshold / oracle;
+(ii) a study of the slow system itself: the VLM's yes/no answer is near-uninformative in flight while a linear probe
+on its frozen hidden state is not, and open-vocabulary detectors fail on this task;
+(iii) a crash-cause breakdown that says which part failed (gate did not ask / judge wrong / delay / controller).}
+
+\todo{One sentence on scope: simulation only (Project AirSim, CityEnviron + cone courses).}

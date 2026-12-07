@@ -16,9 +16,23 @@ Companion to `PLAN.md` (orientation) and `PLAN_DETAILED.md` (the source of truth
 
 ---
 
-## Right now, in order
+## Right now, in order (updated 2026-12-07, DS)
 
-Everything below that is code is written and tested on the laptop (137 tests). What is left needs the HPC, in this order:
+Where we are: the closed loop flies on Project AirSim (A100) with the real 8B; v3 val sweep (40 seeds, raw 8B yes/no judge): crashes never 25, always 13, gate_mlp 6, oracle 5. The raw 8B says "yes" on ~80% of flight calls, so a probe on its frozen hidden state replaces the answer (`vlm/probe_judge.py`; train frames, depth-missed: recall 0.82 at FPR 0.15 vs 0.29). Detector judges (PP, `vlm/detector_judge.py`) are a negative result. Laptop tests: 258 passed. The report is due in the last week of the semester; the finals date in M6.8 has passed and moves with it.
+
+| # | Job | Where | Owner | Unblocks |
+|---|---|---|---|---|
+| 1 | **Sweep v4** (`configs/sweeps/airsim_cone_vlm_probe.yaml`): v3 with the probe judge only. Submitted 2026-12-07 | A100, ~6 h | DS | the judge choice; M5 curve |
+| 2 | Presentation videos: seeds 101069, 101077, 101086 (never vs gate_mlp, + always on 101069), v3 config; redo with the v4 config once v4 lands | A100, ~2 h | DS | M7.3 |
+| 3 | Team sign-off: label change (clear ignores the ground), D22 (8B in flights), finals plan, PP's AGENT_LOG entry for the detector work | sync | all | M6.8, report |
+| 4 | Report skeleton `report/main.tex` + section owners; fill Setup and Method now, Results after v4 | laptop | all | M7.4 |
+| 5 | Threshold(τ) baseline row in the sweep (M5.1), matched-rate random; crash causes on v4 (`eval/crash_causes.py`) | A100 + laptop | C | M5 gate |
+| 6 | Freeze the scenario (`python -m sim.scenario --freeze-scenario`), then test seeds once with the chosen judge (M6.8) | A100 | A | the final table |
+| 7 | Only if time: delay sweep d ∈ {0.25, 1, 3} s (M6.4), L3 gate rerun (M6.3) | A100 | A + B | headline 2 |
+
+### Older queue (2026-11, kept for its job ids)
+
+Everything below that is code is written and tested on the laptop (137 tests at the time). What was left then needed the HPC, in this order:
 
 | # | Job | Where | Unblocks |
 |---|---|---|---|
@@ -107,7 +121,7 @@ If the closed loop never works, this milestone alone is still a defensible proje
 | M3.3 | Depth-variance threshold baseline, then gradient boosting on corridor statistics; AUROC, AUPRC, ECE on val, per obstacle family [W-B4, B-xx] | B | Val table. AUROC above 0.99 means suspect leakage, not success | READY TO RUN (SB): `gate/train.py` has the depth-variance baseline and the best single tuned feature; needs M1.8's clean labels on the real bank |
 | M3.4 | Gate-L1 model (small MLP, then embedding variant), under 1 ms per frame [§4.2] | B | Beats M3.3's baseline on val, or a written explanation of why not | READY TO RUN (SB): logistic regression, gradient boosting and MLP on depth, + temporal, + thin-structure image features (`gate/image_features.py`, one CPU pass over the bank); AUROC with flight-level intervals, AUPRC, ECE, per family; leakage warning above 0.99; `gate/model.py` serves a trained gate behind `interfaces.Gate` |
 | M3.5 | Held-out obstacle family check [E6] | B | Numbers for the held-out family reported separately | READY TO RUN (SB): `gate.train --holdout-family <type>` |
-| M3.6 | Report skeleton in Overleaf: sections, owners, metric definitions [S-09] | C | Skeleton compiles | TODO |
+| M3.6 | Report skeleton in Overleaf: sections, owners, metric definitions [S-09] | C | Skeleton compiles | DOING : `report/main.tex` + `report/sections/*.tex` skeleton (2026-12-07); local LaTeX not installed, compile in Overleaf |
 
 ---
 
@@ -122,7 +136,7 @@ If the closed loop never works, this milestone alone is still a defensible proje
 | M4.2 | Test pause/step and measure seconds per step; this is what D10 depends on | A | Numbers in `hpc/instructions.md` | DONE (SB, job 33776): paused sim time does not move (0 ns over 2 s wall); every 100 ms step is exactly 100 ms (20/20); 0.22 s wall per step with images (p95 0.24 s), 0.06 s without; 0.45x real time. D10 stands |
 | M4.3 | Kinematic drone (fixed altitude band, speed v, 5 actions, hysteresis), scenario generator, **freeze `configs/seeds.yaml`** [A-06, D4, D13] | A | 100 seeded scenarios regenerate identically, seeds checksummed | DONE on code (SB): `sim/drone.py`, `sim/scenario.py` (seeded, holdout family, catalog sizes), `python -m sim.scenario --write-seeds configs/seeds.yaml` freezes with a checksum and refuses to overwrite. **Seed lists frozen 2026-11-17 (DS): 1000 / 500 / 500, checksum `167283b229d0`, D24.** Scenario settings are a second freeze after M4.7 (`python -m sim.scenario --freeze-scenario`); `eval.sweep` refuses test seeds without it. Start poses: five candidates from the scene scan, picked by seed, **unverified until `airsim_starts_smoke.yaml` runs** |
 | M4.4 | Own collision check against known obstacle geometry, engine flag only as a cross-check [A-05, D5] | A | Unit test: drone through a wire counts as a collision | DONE (SB): `sim/geometry.py` swept sphere vs oriented box; tests: a 1 cm wire crossed within one step is a hit, 1 m above is not. Bug found and fixed in the smoke flights: a vertical step parallel to a box face counted as a hit |
-| M4.5 | `eval/run_episode.py` closed loop, ground-truth depth as a fake fast stack first, then B's modules [A-08, H4] | A | True-depth flights crash near zero | DONE on the Plan B backend (SB): `eval/run_episode.py` + `sim/raycast.py` (glass see-through to depth and segmentation, as in Project AirSim); true-depth reference merges glass back from the geometry. **60/60 true-depth flights reached the goal with 0 crashes.** Project AirSim backend `sim/airsim_backend.py` written but [UNTESTED] until M4.1/M4.2 run |
+| M4.5 | `eval/run_episode.py` closed loop, ground-truth depth as a fake fast stack first, then B's modules [A-08, H4] | A | True-depth flights crash near zero | DONE on both backends: Plan B (60/60 true-depth flights landed) and Project AirSim (sweeps v2, v3 on 40 val seeds, AGENT_LOG 2026-11-27/28) |
 | M4.6 | Paused-time delay loop: pause, ask, advance by `d` with brake and hold, `d` never zero [A-11, D10, D11] | A | Same seed and same `d` gives an identical flight | DONE (SB): pause, ask, advance by `d` (> 0 enforced) with brake and hold; same seed and delay replay identically (test) |
 | M4.7 | Never-ask headroom check on at least 100 val episodes, and seconds per flight written into `README.md` [A-09] | A | Never-ask crashes in 15 to 30% of flights, or difficulty retuned | PARTLY (SB): `eval/sweep.py` resumable. Headroom on Plan B with the blind stand-in: 40% never-ask crashes, a stand-in figure only; the real number needs Depth Anything V2 on Project AirSim. Speed: about 0.8 s per flight at 200x113 on the laptop |
 | M4.8 | Golden set of about 20 saved episodes [A-10, H3] | A | Two copies, one on HPC scratch | TODO |
@@ -136,10 +150,10 @@ If the closed loop never works, this milestone alone is still a defensible proje
 
 | | Chunk | Owner | Done when | Status |
 |---|---|---|---|---|
-| M5.1 | Threshold(τ) and oracle policies, tuned as carefully as the gate [C-09, §4.4] | C | Both run in the loop | TODO |
-| M5.2 | Real `vlm.ask()` reachable from the flight loop, in the same job as the simulator [H5, D17] | C | One gated flight completes | TODO |
-| M5.3 | Smoke test every policy on 10 val flights, then a first sweep at 2 or 3 matched query rates [A-13] | A | `results/mvp_sweep.csv` | TODO |
-| M5.4 | Crash-cause tool: gate did not ask / VLM wrong / delay / controller [C-10, §5] | C | Breakdown plus examples for about 30 crashes | TODO |
+| M5.1 | Threshold(τ) and oracle policies, tuned as carefully as the gate [C-09, §4.4] | C | Both run in the loop | PARTLY: oracle runs in the v2/v3 sweeps; the tuned threshold(τ) row is not in a flight sweep yet |
+| M5.2 | Real `vlm.ask()` reachable from the flight loop, in the same job as the simulator [H5, D17] | C | One gated flight completes | DONE: the 8B runs in the flight loop in one A100 job (sweeps v2, v3; jobs 44600, 45075); probe judge (`vlm/probe_judge.py`) for v4 |
+| M5.3 | Smoke test every policy on 10 val flights, then a first sweep at 2 or 3 matched query rates [A-13] | A | `results/mvp_sweep.csv` | DONE on val: `results/sweeps/cone_vlm_response_v3` (never / oracle / gate_mlp / always, 40 seeds); v4 with the probe judge submitted 2026-12-07 |
+| M5.4 | Crash-cause tool: gate did not ask / VLM wrong / delay / controller [C-10, §5] | C | Breakdown plus examples for about 30 crashes | CODE DONE: `eval/crash_causes.py` (incl. scenery); run it on v4 and pick ~30 examples |
 | M5.5 | Milestone memo and `mvp-v1` tag [S-08] | all | Memo in `report/`, tag pushed | TODO |
 
 ---
@@ -157,9 +171,9 @@ Both headlines live here (`PLAN_DETAILED.md` D16). Test seeds are opened **once*
 | M6.3 | **Headline 1:** L3 replay labels, gate-L3 against gate-L1 at equal query rates [E4] | B | Figure plus table | DOING (PP): L3 labels, gate-L3 and gate-L1, and a closed-loop sweep done with the SURROGATE VLM on an unfrozen scenario (development only: gates beat matched random and threshold, no L3-over-L1 gain in flight). Rerun needed after M4.7 and real VLM answers |
 | M6.4 | **Headline 2:** delay sweep, top 3 policies by `d` in {0.25, 1, 3} s [E5] | A + C | Figure showing when asking stops being worth it | TODO |
 | M6.5 | Extra asking policies: fixed interval, scene change, anomaly in the AESOP style [C-12] | C | Each passes a smoke test | TODO |
-| M6.6 | Slow-system comparison: VLM judge against the VLM choosing the action directly [C-19, E7, D18] | C | Table plus figure | TODO |
+| M6.6 | Slow-system comparison: VLM judge against the VLM choosing the action directly [C-19, E7, D18] | C | Table plus figure | PARTLY (slow system swapped, not 'VLM chooses the action'): raw 8B vs probe vs detectors (PP, negative); 4-way direction prompt no better than the goal-side rule (job 44207) |
 | M6.7 | Pick the final 2 to 3 ablations [S-10] | all | Decision-log row | TODO |
-| M6.8 | **Final test runs**, split across all three accounts | all | Test seeds used once, no tuning afterwards | TODO, the one hard deadline |
+| M6.8 | **Final test runs**, split across all three accounts | all | Test seeds used once, no tuning afterwards | TODO, date moved: after the v4 judge choice and the scenario freeze |
 
 ---
 
@@ -171,7 +185,7 @@ Both headlines live here (`PLAN_DETAILED.md` D16). Test seeds are opened **once*
 |---|---|---|---|---|
 | M7.1 | Headline figure, crash-cause figure, CI tables, all from scripts [C-14] | C | `results/figures/` regenerates from one command | TODO |
 | M7.2 | Gradio replay, GIF fallback [C-16] | C | Loads a saved flight with no simulator running | TODO |
-| M7.3 | Crash-versus-catch side-by-side video | A | Opening slide clip | TODO |
+| M7.3 | Crash-versus-catch side-by-side video | A | Opening slide clip | DOING (DS): seeds 101069, 101077, 101086, v3 config; v4 redo planned |
 | M7.4 | Report: 4 to 9 pages, track restated, individual contributions | all | Compiles, read by all three | TODO |
 | M7.5 | Agent Logs merged into the report appendix, with what the tools got wrong [S-11] | all | Appendix drafted | TODO |
 | M7.6 | Slides and rehearsal; each member explains the other two's code [S-12] | all | Dry run done | TODO |

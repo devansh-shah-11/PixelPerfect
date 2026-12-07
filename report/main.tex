@@ -1,0 +1,49 @@
+% Pixel Perfect: final report, CSCI-GA 2271 Computer Vision, Fall 2026, Agent Track. 4 to 9 pages + appendix.
+% SKELETON, 2026-12-07 (DS). Each section file says what goes in it, who writes it, and which logged run every number
+% must come from. Rules (CLAUDE.md, PLAN_DETAILED.md \S15): no number without a run behind it; surrogate-VLM results
+% labelled "surrogate VLM"; val numbers say "val"; test seeds are run once. Compile in Overleaf (no local LaTeX).
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise]{cleveref}
+
+\providecommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+\newcommand{\dsafe}{d_{\mathrm{safe}}}
+
+\title{Ask Only When It Matters: Latency-Aware Deferral to Vision-Language Models for Safe Drone Flight}
+\author{Pixel Perfect: Devansh Shah, Parva Patel, Sarvesh \todo{surname} \\ NYU, CSCI-GA 2271, Agent Track}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\todo{5 sentences, written LAST. (1) A fast depth stack misses thin and see-through obstacles; a VLM sees more but
+is too slow to ask every frame, and asking costs distance, not money. (2) We learn a gate that predicts when the fast
+stack is wrong and asks the VLM one yes/no question about the drawn flight path. (3) Setup: Project AirSim, cone
+courses with wires, poles, glass, boxes. (4) Headline: crash rate vs.\ VLM calls per flight against never / always /
+random / threshold / oracle, from the final test run. (5) Findings incl.\ the negative ones: the raw VLM answer is
+near-uninformative in flight, a probe on its hidden state is not; detectors fail.}
+\end{abstract}
+
+\input{sections/intro}
+\input{sections/related}
+\input{sections/setup}
+\input{sections/gate}       % existing draft (2026-11-24). Its "Results" section moves into sections/experiments.
+\input{sections/judge}
+\input{sections/experiments}
+\input{sections/discussion}
+\input{sections/contributions}
+
+% Uncomment with the first \cite (BibTeX errors on an empty refs.bib).
+% \bibliographystyle{plain}
+% \bibliography{refs}
+
+\appendix
+\input{sections/agent_log}
+
+\end{document}
