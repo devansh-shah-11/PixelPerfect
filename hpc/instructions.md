@@ -8,6 +8,8 @@ Node OS is RHEL 9.8. Use `singularity` (no apptainer). Work in `/scratch/$USER`,
 - The OOD Jupyter terminal is already inside a CPU job. `srun --gres=gpu:1` from it fails ("Unable to create step ... Invalid generic resource"). Use `sbatch` instead.
 - GPU nodes are cloud VMs that boot on demand. A new job sits in `CF` for a few minutes. That is normal.
 - Idle GPU for 20 min = auto-shutdown. Don't leave sessions idle. `scancel` your Jupyter job when done.
+- 2026-12-08 (PP): every L4 partition (`g2-standard-12/24/48`), `g4-standard-48` and `a100-4-std` reject the course account at submission, even `sbatch --test-only -A csci_ga_2271-2026fa -p g2-standard-24 --gres=gpu:l4:1 --wrap=hostname`: "please validate account ... or partition". Asked NYU HPC. Use `sbatch --test-only` to check a partition before submitting.
+- A100 boots fail often near deadlines (CF, then NODE_FAIL or CANCELLED after ~10 min: jobs 66932, 66987). To race, submit one copy per partition with its own `--set out=...`, keep the first that runs 5+ minutes, `scancel` the rest. Never two running copies on the same `out`.
 - GPU is `gpu:l4:1` on `g2-standard-12`, but those nodes failed to boot for us. The A100 partition (`c12m85-a100-1`, `--gres=gpu`) worked and renders fine.
 - Running `Blocks.sh` on the CPU node cannot work (no Vulkan GPU). Use a GPU job.
 - A job stuck in `CF` for more than ~10 minutes and then `CANCELLED` is a cluster-side boot failure. Don't keep resubmitting; try another partition or contact NYU HPC.
@@ -22,9 +24,9 @@ Node OS is RHEL 9.8. Use `singularity` (no apptainer). Work in `/scratch/$USER`,
 | Partition | Hardware | Notes |
 |---|---|---|
 | `c12m85-a100-1` | 1 × A100 40 GB | **works**; default in `hpc/job_template.sbatch`; use `--gres=gpu` |
-| `c24m170-a100-2` | 2 × A100 40 GB | only if one A100 isn't enough |
-| `g2-standard-12` | 1 × L4 | nodes failed to boot (jobs 15186, 15418) |
-| `g2-standard-24` | 2 × L4 | untested |
+| `c24m170-a100-2` | 2 × A100 40 GB | works, but only with `--gres=gpu:2` (2× GPU-hours); `gpu:1` is refused. Backup when the 1-GPU queue is long |
+| `g2-standard-12` | 1 × L4 | nodes failed to boot (jobs 15186, 15418); since 2026-12-08 refused at submission (below) |
+| `g2-standard-24` | 2 × L4 | refused at submission since 2026-12-08, although the professor lists it (below) |
 | `n2c48m24` | CPU only | the OOD Jupyter session runs here |
 | `interactive` | test sessions | untested |
 
