@@ -1,0 +1,5 @@
+sweep,policy,label,flights,crashes,crash_rate,crash_lo,crash_hi,calls_per_flight,success
+v3,always,always,40,13,0.325,0.2008,0.4798,34.7,0.45
+v3,gate_mlp,gate-mlp,40,6,0.15,0.0706,0.2907,19.1,0.7
+v3,never,never,40,25,0.625,0.4703,0.7578,0.0,0.375
+v3,oracle,oracle,40,5,0.125,0.0546,0.2611,2.425,0.8
