@@ -290,3 +290,9 @@
 - Sanity check: `tectonic report/main.tex` on the laptop builds the PDF (107 KB), no errors.
 - Still open: the CSV's generator `eval/report_points.py` (+ `tests/test_report_points.py`) is not committed; final figure needs test seeds after the scenario freeze (M6.8) and the v4 probe sweep.
 - Not pushed. Backup reminder: no `configs/` change.
+
+## 2026-12-08  |  b03ff55  |  eval: report_points writes the crash-vs-calls CSV from logged sweeps (branch B/ultralytics-vlm)
+- Advances: report draft (M7.1: figures generated from logged runs). Closes the open item of 7283ab6: the figure CSV now traces to `eval/report_points.py`.
+- Sanity check: laptop pytest 260 passed, 1 skipped; `tectonic report/main.tex` builds an 11-page PDF, no errors (two overfull lines inside TODO notes).
+- Still open: v4 probe sweep (A100 boots failing, job 67314); final figure on test seeds after M6.8.
+- Not pushed. Backup reminder: no `configs/` change.
