@@ -1,15 +1,66 @@
-% Discussion, limitations, conclusion. Owner: all. About 0.75 page.
+% Discussion, limitations, conclusion. Owner: all (draft DS + assistant, 2026-12-08). About 0.75 to 1 page.
+% Every number repeats one from sections judge/experiments/setup. Paragraphs marked TODO change once the final
+% (test-seed) sweep and the probe-judge sweep (v4) exist.
 \section{Discussion and limitations}
 \label{sec:discussion}
 
-\todo{What the results say about when to ask, and what they say about the slow system (the VLM's answer vs.\ its
-hidden state). Negative results are reported as findings (Prof.\ Xie meeting): detectors, the raw answer in flight,
-the height confound we caught.}
+\paragraph{When to ask.} The development run supports the premise that asking has a cost and that \emph{when} matters.
+Asking always beats never asking, but it crashes on twice as many flights as the gate (13 against 6 of 40) while
+spending almost twice as many questions, and it is the only policy with time-outs. The reason is not that more
+questions are bad in themselves but that each answer acts: with a judge that says ``yes'' to most questions, every
+needless ``yes'' starts an evasion that costs time and can lead into map scenery. The oracle shows how much room is
+left. It asks about eight times less often than the gate (2.4 against 19.1 calls per flight) for the same crash rate,
+so the gate's remaining weakness is cost, not safety: it asks in many places where the fast stack was in fact right.
+With 40 flights per policy, the gate's advantage over asking always is suggestive ($p = 0.065$), not established.
+\todo{Revisit with the final test-seed run and the random and threshold baselines at matched rates; those decide
+whether the gate's timing, rather than its rate, is what helps.}
+
+\paragraph{What the slow system knows, and what it says.} The most surprising result is the gap between the VLM's
+answer and its internal state. On saved cruise frames the 8B's answer is informative; inside flights it is close to
+a constant ``yes'', yet a linear head on the hidden state of the very same forward pass separates hazards from clear
+frames well (\cref{tab:probe}). Our reading is that the information is there and the yes/no read-out does not use
+it under the shift from level cruise views to the views of a drone mid-evasion; we have not tested this directly. This suggests a cheap recipe for deploying a frozen VLM as a
+judge: keep the model, replace its answer with a small head trained on the deployment distribution. It also means
+that a VLM benchmark on curated frames can overstate how useful the model is in the loop. \todo{Whether the probe's
+offline gain survives closed-loop flight is the probe-judge sweep (\cref{sec:judge-in-flight}); state the outcome
+here, including if it did not run.}
+
+\paragraph{Negative results.} Open-vocabulary detectors fail here for a structural reason, not a tuning one: to call
+a box near they need a distance, and the only distance available at runtime is the depth that just failed. We also
+found, and report, that our first probe was mostly measuring camera height; checking a ``no image'' baseline before
+trusting a high AUROC is what caught it. In the earlier surrogate-VLM experiments of \cref{sec:gate}, gate labels
+based on outcome (L3) ranked frames better offline than labels based on perception error (L1), but showed no
+difference in flight at our sample size.
 
 \paragraph{Limitations.}
-\todo{Simulation only; one map (CityEnviron) and cone courses; glass has no image-based ground truth; vertical thin
-wires do not render; few placed-hazard frames for the probe (40 to 49), so no per-family claims; probe layer picked
-on the same CV that scores it; the A100 latency is far below the charged delay $d$; the 8B in flight needs D22.}
+\begin{itemize}
+\item \textbf{Simulation only}, one map (CityEnviron) and one course layout; nothing here is tested on real images
+  or a real drone.
+\item \textbf{What the simulator cannot show.} Vertical 1\,cm wires do not render, so courses use horizontal wires
+  only; glass is invisible to the simulator's depth and segmentation, so its ground truth comes from geometry;
+  weather was unusable, so there are no weather results.
+\item \textbf{The delay is a modelling choice.} We charge $d = 1$\,s per question; the 8B answers in about 0.09\,s on
+  our A100. $d$ stands for on-board or shared compute. \todo{Results at other delays: delay sweep, or say it was not
+  run.}
+\item \textbf{Model size.} The plan's default judge was the 2B (deployable on a small drone); the in-flight work uses
+  the 8B because the 2B caught far fewer of the depth model's misses (\cref{tab:judge-bank}). An 8B is not a
+  realistic on-board model.
+\item \textbf{Small counts.} 40 flights per policy in the development run; the probe saw only 49 frames with a
+  placed obstacle in range (32 of them glass), so we make no per-family claims, and its layer was chosen on the same
+  cross-validation that scores it.
+\item \textbf{Scenery.} Some start poses put map buildings near the drone's evasion paths, so not every crash comes
+  from a placed obstacle (in the surrogate-VLM runs, 13 of 188 crashes hit unplaced scenery, \cref{sec:gate-limits}).
+  \todo{Same count for the final sweep from eval/crash\_causes.py.}
+\item \textbf{Development numbers.} Until the final sweep, the closed-loop numbers come from validation seeds with
+  an unfrozen scenario, and the gate section's results use a surrogate VLM; both are labelled as such.
+\end{itemize}
 
 \section{Conclusion}
-\todo{3 sentences.}
+\label{sec:conclusion}
+A fast depth model misses thin and transparent obstacles, and a VLM can catch many of them, but in flight every
+question costs time and every wrong answer acts, so deciding when to ask matters as much as what the VLM can see.
+In our development runs a learned gate cuts crashes from 25 to 6 of 40 flights and is statistically
+indistinguishable from an oracle, though at eight times the oracle's questions. \todo{One clause with the final test-seed result.} Our clearest
+finding about the slow system is that a frozen VLM's yes/no answer can be nearly useless inside flights while its
+hidden state is not: offline, a linear probe on the same forward pass recovers much of the signal, which makes it a
+cheap candidate for adapting a frozen VLM to the loop it is deployed in.

@@ -1,21 +1,68 @@
-% Introduction. Owner: all (draft DS). About 1 page. Write after the results are in.
+% Introduction. Owner: all (draft DS + assistant, 2026-12-08). About 1 page.
+% Every number here repeats one from a later section; none is new. Revisit the contributions once the final
+% (test-seed) sweep exists: the third bullet and the headline sentence are written against the development run.
 \section{Introduction}
 \label{sec:intro}
 
-\todo{Problem. A drone decides several times a second whether to continue, climb, turn or stop. A fast monocular
-depth model (Depth Anything V2-Small) keeps up with flight but misses thin wires, poles and glass. A VLM understands
-the scene better but is too slow to ask on every frame.}
+A drone flying through a city decides several times a second whether to continue, turn, climb or stop. To keep up,
+it needs perception that runs at frame rate. A monocular depth model such as Depth Anything V2-Small does, and it
+handles most of the scene well, but it fails on exactly the obstacles that end flights: thin wires and poles that
+cover a few pixels, and glass that the depth model sees straight through. A vision-language model (VLM) looks at
+the same image and can notice a wire or a pane of glass, but it is far too slow to consult on every frame.
 
-\todo{Why this is a flight problem, not a text cascade: asking is not free. The drone brakes and holds for the delay
-$d$ (charged in simulated time, never zero, D10), so the cost of a question is distance and mission time.}
+The obvious compromise is to use the fast model by default and ask the slow one only sometimes. What makes this a
+flight problem rather than a text cascade is that asking is not free. While the drone waits for an answer it has
+to brake and hold, so every question costs time and distance, and a drone that asks too often never finishes its
+mission. Asking can even cause harm: a wrong ``yes'' triggers an evasion that can take the drone off its course.
+So the question is not only \emph{what} the slow model can see, but \emph{when} it is worth asking.
 
-\todo{Our approach in one paragraph + the decision-loop figure (frame $\to$ depth $\to$ controller; gate $\to$ ask?
-$\to$ VLM yes/no $\to$ avoid or continue). The VLM never flies the drone.}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, align=center, font=\small, minimum height=7mm, inner sep=3pt},
+  >={Stealth[length=2mm]}, node distance=8mm and 7mm]
+\node[box] (img) {camera\\frame};
+\node[box, right=of img] (depth) {fast stack\\(depth)};
+\node[box, right=of depth] (ctrl) {rule\\controller};
+\node[box, right=of ctrl] (act) {action};
+\node[box, below=of depth] (gate) {gate:\\ask?};
+\node[box, right=of gate] (vlm) {VLM: one\\yes/no question};
+\node[box, right=of vlm, fill=gray!10] (cost) {brake and hold\\for $d$ seconds};
+\draw[->] (img) -- (depth);
+\draw[->] (depth) -- (ctrl);
+\draw[->] (ctrl) -- (act);
+\draw[->] (depth) -- (gate);
+\draw[->] (gate) -- node[above, font=\scriptsize] {yes} (vlm);
+\draw[->] (vlm) -- (cost);
+\draw[->] (cost.north) |- node[pos=0.25, right, font=\scriptsize] {``yes'': avoid} ($(ctrl.south)+(0,-3.5mm)$) -- (ctrl.south);
+\end{tikzpicture}
+\caption{The decision loop. The fast stack drives on every frame. The gate decides whether to ask; only then is the
+VLM asked one yes/no question about the drawn flight path, and the drone waits $d$ seconds of simulated time. A
+``yes'' makes the controller avoid; the VLM never flies the drone.}
+\label{fig:loop}
+\end{figure}
 
-\todo{Contributions, 3 bullets, each tied to a result in \cref{sec:experiments}:
-(i) a learned gate for when to ask, compared at matched query rates with never / always / random / threshold / oracle;
-(ii) a study of the slow system itself: the VLM's yes/no answer is near-uninformative in flight while a linear probe
-on its frozen hidden state is not, and open-vocabulary detectors fail on this task;
-(iii) a crash-cause breakdown that says which part failed (gate did not ask / judge wrong / delay / controller).}
+We study this in simulation (\cref{fig:loop}). A small learned \emph{gate} reads the fast stack's output on every
+frame and predicts when that output is wrong, with labels from simulator ground truth. Only when the gate fires does
+the drone pause and ask a VLM (Qwen3-VL) one question: does any object cross the drawn flight path? The answer only
+chooses between continuing and avoiding. We charge every question a fixed delay in simulated time, so results do
+not depend on our GPU and the cost of asking is explicit. We compare the gate against never asking, asking always,
+and an oracle that asks exactly when the fast stack is wrong, on the same seeded courses. \todo{Add random and threshold baselines at matched rates once they are flown.}
 
-\todo{One sentence on scope: simulation only (Project AirSim, CityEnviron + cone courses).}
+Our contributions are:
+\begin{itemize}
+\item \textbf{A learned gate for when to ask, evaluated in closed-loop flight} (\cref{sec:gate,sec:experiments}).
+  In our development run it crashes on 6 of 40 flights against 25 when never asking and 13 when asking always, and
+  is statistically indistinguishable from the oracle. \todo{Replace with the final test-seed result and the
+  random/threshold comparison.}
+\item \textbf{A study of the slow system itself} (\cref{sec:judge}). A VLM that catches 79\% of the obstacles the
+  depth model misses on saved frames says ``yes'' to about 80\% of questions inside our simulated flights, whatever is
+  ahead. A linear probe on its frozen hidden state, at no extra cost per question, recovers much of the signal offline (AUROC 0.91
+  against 0.61 on frames depth missed). Open-vocabulary detectors are not a substitute.
+\item \textbf{An honest account of what went wrong on the way}, including a camera-height confound that made a
+  first probe look near-perfect (\cref{sec:judge-probe}), and an appendix on how AI coding assistants were used
+  and corrected (\cref{app:agent-log}).
+\end{itemize}
+
+Everything is in simulation (Project AirSim, one city map, seeded obstacle courses). We make no claim about
+real flight.
