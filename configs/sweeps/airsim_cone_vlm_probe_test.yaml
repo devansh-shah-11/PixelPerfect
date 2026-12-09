@@ -1,0 +1,25 @@
+# TEST sweep for the v4 setup: configs/sweeps/airsim_cone_vlm_probe.yaml with only the split, seeds, scenario source and out
+# changed. Scenario settings and start poses come from the frozen configs/scenario.yaml (checksum c83eafecf616, written
+# 2026-12-09 from the v4 config; D24). Test seeds 101500-101599, used ONCE: nothing is tuned or rerun because of these results.
+# A later probe (v5) gets a fresh, disjoint test block (skip >= 100), and both results are reported.
+# Needs on the cluster: results/vlm_probe/qwen8b_ig/probe.json (in git) and results/gate/gate_mlp_depth+temporal+image.pkl.
+#   sbatch --time=08:00:00 --export=ALL,PA_ENV=/scratch/dns5508/envs/pa,HF_HOME=/scratch/$USER/hf,CMD="python -m eval.sweep --config configs/sweeps/airsim_cone_vlm_probe_test.yaml" hpc/airsim_job.sbatch
+backend: airsim
+backend_kw: {configs: "${PP_SIM_CONFIGS}", scene_file: scene_cap_400.jsonc}   # start poses: from configs/scenario.yaml
+stack: da2
+judge: probe
+judge_kw: {probe: results/vlm_probe/qwen8b_ig/probe.json}   # frozen 8B + probe head, layer -9, cut at train FPR 0.15
+delay_s: 1.0
+split: test
+final_test_run: true   # D14: test seeds once; approved by DS 2026-12-09 for the v4 probe
+seeds: {file: configs/seeds.yaml, skip: 0, n: 100}
+scenario: {file: configs/scenario.yaml}
+controller: {avoid_mode: choose}
+loop: {t_max: 120.0, vlm_response: sidestep}
+policies:
+  - {name: never, policy: never}
+  - {name: oracle, policy: oracle, cooldown_s: 1.0}
+  - {name: gate_mlp, policy: gate, model_path: results/gate/gate_mlp_depth+temporal+image.pkl, tau: 0.256, cooldown_s: 1.0}
+  - {name: always, policy: always, cooldown_s: 1.0}
+out: results/sweeps/cone_vlm_probe_test
+flight_logs: true
