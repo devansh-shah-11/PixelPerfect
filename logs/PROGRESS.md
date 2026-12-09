@@ -311,3 +311,9 @@
 - Advances: M7.3 (presentation videos). `eval/demo_videos.py` + `tests/test_demo_videos.py`: flies candidate seeds with `eval.flight_video` until quotas (2 landed, 1 crashed, 1 lost) are full; val tries the v4 seeds whose gate_mlp outcome agreed in both runs (101064 crashed, 101061 lost, 101086 and 101077 landed) first; train has no earlier probe flights, so it searches from 100000 (max 25).
 - Sanity check: laptop pytest 264 passed, 1 skipped.
 - Unblocked: demo video job on the A100 (~1.5 h). Backup reminder: no `configs/` change.
+
+## 2026-12-09  |  5b82d72  |  vlm: probe data round 2 config (branch B/ultralytics-vlm)
+- Advances: probe improvement (judge for v5; M6.6 input). Step 1 (laptop variants: placed weighting, layer concat) gave no wire gain; `configs/sweeps/airsim_cone_vlm_data2.yaml` = round-1 data config with train seeds 100060-100179, p_in_path 0.9, every 2nd frame saved.
+- Sanity check: config resolves to 120 train seeds, p_in_path 0.9; laptop pytest 264 passed, 1 skipped.
+- Unblocked: data flights + feature extraction on the A100 (~5 h, one job). Still blocked: retrain (needs `vlm.probe` to read two feature dirs / results files), v5 val sweep.
+- Backup reminder: `configs/` touched.
