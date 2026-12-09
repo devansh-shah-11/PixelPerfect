@@ -1,0 +1,61 @@
+[2026-12-09T08:32:47+00:00] job=67314 ENV=CityEnviron commit=2c13d41 cmd: python -m eval.sweep --config configs/sweeps/airsim_cone_vlm_probe.yaml
+wrote scene_cap_400.jsonc and robot_cap_400.jsonc (400x225)
+wrote scene_cap_1280.jsonc and robot_cap_1280.jsonc (1280x720)
+wrote scene_cap_400n.jsonc and robot_cap_400n.jsonc (400x225, depth noise on)
+[08:33:49] never: 40 flights to fly, 0 done
+08:33:50:747 [INFO] Connecting to simulation server at 127.0.0.1
+08:33:50:761 [INFO] Connection opened.
+08:33:50:761 [INFO] Loading scene config: scene_cap_400.jsonc
+08:33:51:721 [INFO] Getting the list of available topic info from the sim server...
+08:33:51:731 [INFO] Successfully received topic info list.
+08:33:53:732 [INFO] World object updated for the loaded scene '/Sim/SceneManualStepDrone'. Note: Any previous Drone object instances may no longer be valid.
+08:33:53:733 [INFO] Trajectory 'null_trajectory' imported successfully.
+08:33:53:733 [INFO] Initalizing Drone 'Drone1'...
+08:33:53:733 [INFO] -------------------------------------------------
+08:33:53:733 [INFO] The following topics can be subscribed to for robot 'Drone1':
+08:33:53:733 [INFO]     sensors["Chase"]["scene_camera"]
+08:33:53:733 [INFO]     sensors["Chase"]["scene_camera_info"]
+08:33:53:733 [INFO]     sensors["DownCamera"]["scene_camera"]
+08:33:53:733 [INFO]     sensors["DownCamera"]["scene_camera_info"]
+08:33:53:733 [INFO]     sensors["DownCamera"]["segmentation_camera"]
+08:33:53:734 [INFO]     sensors["DownCamera"]["segmentation_camera_info"]
+08:33:53:734 [INFO]     sensors["GPS"]["gps"]
+08:33:53:734 [INFO]     sensors["FrontCam"]["scene_camera"]
+08:33:53:734 [INFO]     sensors["FrontCam"]["scene_camera_info"]
+08:33:53:734 [INFO]     sensors["FrontCam"]["depth_camera"]
+08:33:53:734 [INFO]     sensors["FrontCam"]["depth_camera_info"]
+08:33:53:734 [INFO]     sensors["FrontCam"]["segmentation_camera"]
+08:33:53:734 [INFO]     sensors["FrontCam"]["segmentation_camera_info"]
+08:33:53:734 [INFO]     robot_info["actual_pose"]
+08:33:53:734 [INFO]     robot_info["collision_info"]
+08:33:53:734 [INFO]     robot_info["rotor_info"]
+08:33:53:734 [INFO] -------------------------------------------------
+08:33:53:734 [INFO] Drone 'Drone1' initialized for World scene '/Sim/SceneManualStepDrone'
+Loading weights:   0%|          | 0/287 [00:00<?, ?it/s]Loading weights:  20%|█▉        | 56/287 [00:00<00:00, 518.91it/s]Loading weights:  52%|█████▏    | 148/287 [00:00<00:00, 631.91it/s]Loading weights:  75%|███████▍  | 214/287 [00:00<00:00, 577.38it/s]Loading weights: 100%|██████████| 287/287 [00:00<00:00, 623.49it/s]
+[08:47:52] oracle: 40 flights to fly, 0 done
+Loading weights:   0%|          | 0/750 [00:00<?, ?it/s]Loading weights:   5%|▌         | 39/750 [00:00<00:03, 219.45it/s]Loading weights:   8%|▊         | 61/750 [00:00<00:04, 150.73it/s]Loading weights:  10%|█         | 77/750 [00:00<00:07, 91.32it/s] Loading weights:  12%|█▏        | 91/750 [00:00<00:06, 100.61it/s]Loading weights:  14%|█▎        | 103/750 [00:00<00:06, 93.27it/s]Loading weights:  16%|█▋        | 123/750 [00:01<00:05, 112.59it/s]Loading weights:  19%|█▉        | 144/750 [00:01<00:04, 134.01it/s]Loading weights:  21%|██▏       | 160/750 [00:01<00:05, 116.23it/s]Loading weights:  23%|██▎       | 174/750 [00:01<00:05, 111.56it/s]Loading weights:  25%|██▍       | 187/750 [00:01<00:04, 113.82it/s]Loading weights:  27%|██▋       | 202/750 [00:01<00:04, 115.83it/s]Loading weights:  29%|██▊       | 215/750 [00:01<00:05, 92.72it/s] Loading weights:  33%|███▎      | 245/750 [00:02<00:03, 135.90it/s]Loading weights:  35%|███▌      | 266/750 [00:02<00:03, 147.86it/s]Loading weights:  38%|███▊      | 287/750 [00:02<00:03, 151.85it/s]Loading weights:  41%|████      | 304/750 [00:02<00:02, 149.33it/s]Loading weights:  43%|████▎     | 321/750 [00:02<00:02, 146.56it/s]Loading weights:  46%|████▌     | 343/750 [00:02<00:02, 163.45it/s]Loading weights:  48%|████▊     | 360/750 [00:02<00:02, 155.27it/s]Loading weights:  52%|█████▏    | 387/750 [00:02<00:02, 175.91it/s]Loading weights:  55%|█████▌    | 414/750 [00:03<00:01, 198.87it/s]Loading weights:  60%|██████    | 450/750 [00:03<00:01, 241.63it/s]Loading weights:  64%|██████▎   | 478/750 [00:03<00:01, 250.90it/s]Loading weights:  68%|██████▊   | 512/750 [00:03<00:00, 249.82it/s]Loading weights:  75%|███████▍  | 560/750 [00:03<00:00, 302.82it/s]Loading weights:  80%|███████▉  | 597/750 [00:03<00:00, 320.74it/s]Loading weights:  86%|████████▌ | 642/750 [00:03<00:00, 351.50it/s]Loading weights:  91%|█████████ | 680/750 [00:03<00:00, 354.11it/s]Loading weights:  97%|█████████▋| 726/750 [00:03<00:00, 373.36it/s]Loading weights: 100%|██████████| 750/750 [00:03<00:00, 191.46it/s]
+[09:28:15] gate_mlp: 40 flights to fly, 0 done
+[10:09:45] always: 40 flights to fly, 0 done
+10:58:15:322 [INFO] Disconnecting from simulation server...
+10:58:15:359 [INFO] Disconnected.
+
+backend airsim, fast stack da2, delay 1.0 s, split val
+
+Judge: qwen3-vl-8b-probe-L-9
+
+| Policy | flights | crash rate [95% CI] | crashes/km | success | calls/flight | query rate | mission time (s) | safety retained, oracle = 1 [95% CI] |
+|---|---|---|---|---|---|---|---|---|
+| always | 40 | 0.07 [0.03 to 0.20] | 0.87 | 0.78 | 27.2 | 0.099 | 54.7 | 1.16 [0.89 to 1.53] |
+| gate_mlp | 40 | 0.25 [0.14 to 0.40] | 3.29 | 0.65 | 14.1 | 0.059 | 37.8 | 0.79 [0.45 to 1.20] |
+| never | 40 | 0.62 [0.47 to 0.76] | 17.68 | 0.38 | 0.0 | 0.000 | 7.6 | 0.00 [0.00 to 0.00] |
+| oracle | 40 | 0.15 [0.07 to 0.29] | 1.99 | 0.80 | 3.0 | 0.014 | 24.9 | 1.00 [1.00 to 1.00] |
+
+Outcome of every flight (the crash rate alone hides flights that never land):
+
+| Policy | landed | crashed | left_area | lost | timeout |
+|---|---|---|---|---|---|
+| always | 31 | 3 | 0 | 6 | 0 |
+| gate_mlp | 26 | 10 | 0 | 4 | 0 |
+| never | 15 | 25 | 0 | 0 | 0 |
+| oracle | 32 | 6 | 0 | 2 | 0 |
+[2026-12-09T10:58:20+00:00] exit code: 0
