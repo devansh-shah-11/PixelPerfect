@@ -1,30 +1,48 @@
 % Simulator and setup. Owner: A (Devansh). About 1 page.
-% Sources: hpc/instructions.md \S3.5 (capability runs), AGENT_LOG M4.1/M4.2 (job 33776), sim/scenario.py,
-% sim/geometry.py, control/rules.py, configs/sweeps/airsim_cone_vlm_probe.yaml, configs/seeds.yaml (D24).
+% DRAFT 2026-12-08 (DS + assistant). Sources: AGENT_LOG 2026-11-16 (job 33776: M4.1 render check, M4.2 stepping),
+% AGENT_LOG 2026-11-15 (job 33341: latency), sim/scenario.py, sim/drone.py, interfaces.py, control/rules.py,
+% eval/run_episode.py (RunConfig), configs/sweeps/airsim_cone_vlm_response.yaml (v3) and airsim_cone_vlm_probe.yaml
+% (v4), configs/seeds.yaml (D24), perception/depth_anything.py.
 \section{Simulator and setup}
 \label{sec:setup}
 
 \paragraph{Simulator.}
-\todo{Project AirSim v1.0.1, headless on one A100 (D21, deviation from D3). Paused stepping: paused time does not move,
-each 100\,ms step is exact (job 33776, M4.2). Collision is our own swept-sphere check against known obstacle
-geometry (sim/geometry.py); hits on map scenery come from true depth.}
+We fly in Project AirSim v1.0.1 (CityEnviron map), run headless on one NVIDIA A100 in the same job as the fast
+stack and the VLM. The simulator is stepped while paused: simulated time does not move between steps, and every
+step advances it by exactly 100\,ms (20 of 20 steps in our check; about 0.22\,s of wall time per step with images).
+So a slow model never costs simulated time by accident; only what we charge on purpose (below) does. The drone is
+kinematic: per step it continues at cruise speed (5\,m/s), stops, yaws left or right, climbs or descends. Collisions
+are our own swept-sphere test against the placed obstacles' known geometry; hits on the map's own buildings come
+from the simulator's true depth. Ground truth (depth, segmentation, obstacle geometry) is used for labels and
+metrics only, never by the controller, the gate or a policy in flight.
 
 \paragraph{What renders and what does not.}
-\todo{Facts that shape the experiments (M4.1, job 33776): 1\,cm and 3\,cm horizontal wires appear in segmentation and
-true depth at 3/6/10\,m; a vertical 1\,cm wire does not (likely sub-pixel); glass is invisible to depth and segmentation;
-weather in the bank is unusable, so no weather results.}
+We checked each obstacle type at 3, 6 and 10\,m before using it. Horizontal 1\,cm and 3\,cm wires appear in
+segmentation and in true depth at all three distances; a vertical 1\,cm wire does not render at all, so it is not
+in our courses. The glass pane (20\% opacity) is invisible to both depth and segmentation, so its ground truth comes
+from its geometry. Weather settings in our early frame bank produced unusable images, so we report no weather
+results. Simulator depth reads about 0.3\,m short, which matches the camera's forward offset.
 
 \paragraph{Courses and seeds.}
-\todo{Cone layout: 3 to 8 obstacles, 5\,m apart, $p_{\text{in path}}=0.35$, families (wire 1/3\,cm, pole, boxes, white
-wall, glass, ball), six start poses in CityEnviron. Seeds frozen in configs/seeds.yaml (1000/500/500, checksum
-167283b229d0, D24); split by seed; val for tuning, test once. Scenario freeze: \todo{checksum after freeze}.}
+A seed fixes a whole course: one of six start poses in the map, a goal 50 to 60\,m ahead (at most 10\,m to either
+side), a cruise height of 1.8 to 2.2\,m, and 3 to 8 obstacles at least 5\,m apart, each placed in the flight
+path with probability 0.35 and beside it otherwise. Obstacle types: horizontal wires of 1 and 3\,cm, a vertical 10\,cm pole, grey and black
+1\,m boxes, a featureless white wall, a glass pane and a 20\,cm red ball. Seed lists are frozen in
+\texttt{configs/seeds.yaml} (1{,}000 train, 500 validation, 500 test; checksum \texttt{167283b2\ldots}); all splits
+are by seed, never by frame. Runs take the first $n$ seeds of a list (or a disjoint slice of it), never hand-picked
+seeds. We tune on validation seeds and run the test seeds once. \todo{Scenario-freeze checksum once frozen (M6.8).}
 
 \paragraph{Fast stack and controller.}
-\todo{Depth Anything V2-Small metric (depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf); corridor minimum;
-rule controller with $\dsafe = 8$\,m, five actions, bounded evasion and climb (control/rules.py). Fast-stack
-quality on the frame bank (M1.9) in one sentence.}
+The fast stack is Depth Anything V2-Small with the metric outdoor checkpoint
+(\texttt{depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf}). From its depth we take the nearest distance
+in the forward corridor. A rule controller (\texttt{control/rules.py}) continues while that distance is above
+$\dsafe = 8$\,m, and otherwise avoids: it turns or climbs past the obstacle within fixed limits (at most 6\,m of
+climb), returns to its line and lands at the goal. After a VLM ``yes'', it avoids even if the depth says clear, for
+1.5\,s. The VLM never flies the drone; it only answers the question of \cref{sec:judge}. \todo{Fast-stack quality on
+the frame bank (M1.9) in one sentence, from results/benchmark.md.}
 
 \paragraph{Cost of asking.}
-\todo{Pause, ask, then brake and hold for $d$ seconds of simulated time (D10, D11); $d=1$\,s in the main grid.
-Measured A100 latency is far lower (8B: 0.089\,s median, job 33341), so $d$ stands for onboard or shared compute;
-say this plainly.}
+Every call pauses the flight: the drone brakes and holds while the VLM answers, and we charge $d = 1$\,s of simulated
+time per call (never zero). The cost of a question is therefore time and distance, not compute. The model itself is
+much faster on our hardware: the 8B answers in 0.089\,s (median over 50 calls on the A100; 2B: 0.073\,s). So $d$
+stands in for a model running on board or on a shared server, not for the A100; we state this rather than hide it.

@@ -284,3 +284,9 @@
 - Sanity check: `.venv/bin/python -m pytest -q` on the laptop: 258 passed, 1 skipped.
 - Unblocked: sweep v4 (`configs/sweeps/airsim_cone_vlm_probe.yaml`, A100, ~6 h). Still blocked: v4 needs an A100 slot and `probe.json` on the cluster (push first).
 - Not pushed. Backup reminder: new file in `configs/`.
+
+## 2026-12-08  |  7283ab6  |  docs: report setup, judge and experiments sections with crash-vs-calls figure (branch B/ultralytics-vlm)
+- Advances: report draft (PLAN_DETAILED.md §12). Setup, judge and experiments sections filled in; team names complete; crash rate vs calls/flight drawn with pgfplots from `report/figures/crash_vs_calls.csv` (v3 val sweep, 40 flights per policy).
+- Sanity check: `tectonic report/main.tex` on the laptop builds the PDF (107 KB), no errors.
+- Still open: the CSV's generator `eval/report_points.py` (+ `tests/test_report_points.py`) is not committed; final figure needs test seeds after the scenario freeze (M6.8) and the v4 probe sweep.
+- Not pushed. Backup reminder: no `configs/` change.

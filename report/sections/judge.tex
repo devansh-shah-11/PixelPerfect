@@ -1,35 +1,127 @@
 % The slow system (judge). Owner: C (Sarvesh), with DS for the probe and PP for the detectors. About 1.25 pages.
-% Sources: results/vlm_eval.report.md (jobs 33620, 35102), results/detector_full.report.md + detector_sample (PP),
-% results/vlm_probe/*/report.md (laptop, 2026-12-07, commit cd62dfa), AGENT_LOG 2026-11-28 (8B yes-rate in flight).
+% DRAFT 2026-12-08 (DS + assistant). Every number traces to a committed file:
+%   bank:      results/detector_full.summary.json -> fast_misses (jobs 33620, 35102; PP's detector runs)
+%   hosted:    results/detector_sample.summary.json -> fast_misses
+%   flight:    results/sweeps/cone_vlm_data/results.jsonl, extra.vlm_calls of the 60 `always` flights (AGENT_LOG 2026-11-28)
+%   probe:     results/vlm_probe/{qwen8b,qwen8b_lowalt,qwen8b_ig,qwen8b_ig_cruise}/report.md (laptop, commit cd62dfa)
 % D18: the slow system is swappable; this section is about the slow system, \cref{sec:gate} about when to ask it.
 \section{The slow system: what can the VLM tell us?}
 \label{sec:judge}
 
 \subsection{The question}
-\todo{One yes/no question about the drawn flight path: path overlay + full-resolution corridor crop (vlm/overlay.py),
-prompt ``cross''. Score = logit(yes) $-$ logit(no), one forward pass (D8). Qwen3-VL-2B and 8B.}
+\label{sec:judge-question}
+When the gate fires, the judge gets two images: the full frame with the planned flight corridor drawn on it, and a
+full-resolution crop of that corridor (\texttt{vlm/overlay.py}). It is asked one question: ``Does any object,
+including thin wires, cables, poles or glass, cross the highlighted region? Answer yes or no.'' We do not let the
+model generate text. Its score is $\operatorname{logit}(\text{yes}) - \operatorname{logit}(\text{no})$ from one
+forward pass, and it answers yes when the score exceeds a cut $\tau$ (D8). We use Qwen3-VL-2B-Instruct and
+Qwen3-VL-8B-Instruct, unmodified.
 
-\subsection{On saved frames, the VLM sees thin obstacles}
-\todo{Frame-bank table (D23): recall on the frames the fast stack misses, at a val-tuned cut. 8B AUROC 0.89, recall
-0.79 at FPR 0.14; 2B 0.75 / 0.44 (results/detector\_full.summary.json, fast\_misses). Caveat: the cut is tuned on val
-and the recall pools train+val frames. By type: small things seen, surfaces that fill the view missed.}
+\subsection{On saved frames, the VLM sees what depth misses}
+\label{sec:judge-bank}
+On the frame bank (straight cruise runs past each obstacle family), we score the judge on the frames where the fast
+stack misses: the estimated corridor looks clear, yet the true nearest surface is within 15\,m (negatives: nothing
+within 30\,m). On these 584 frames from 114 flights, the 8B reaches AUROC 0.89 and, at a cut tuned on validation
+frames, recall 0.79 at a false-alarm rate of 0.14; the 2B reaches 0.75 and 0.44 at 0.07
+(\cref{tab:judge-bank}). This passes our pre-set bar (D23: recall $\ge 0.60$ at FPR $\le 0.15$) for the 8B only.
+One caveat: the cut is tuned on validation frames, but the recall pools training and validation frames, so it is
+mildly in-sample.
+
+\begin{table}[t]
+\centering
+\caption{Judges on frame-bank frames the fast stack misses (positive: true surface within 15\,m; negative: nothing
+within 30\,m). Recall and FPR at a cut tuned on validation frames. Detectors: YOLOE (26s, 26l) and YOLO-World v2-L,
+open-vocabulary prompts for the hazard classes; ``near $x$'' counts a box only if the fast stack's depth inside it
+is below $x$\,m, ``any'' counts every box overlapping the corridor. Sources: \texttt{results/detector\_full.summary.json}.}
+\label{tab:judge-bank}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Judge & AUROC & Recall & FPR \\
+\midrule
+Qwen3-VL-8B           & 0.89 & 0.79 & 0.14 \\
+Qwen3-VL-2B           & 0.75 & 0.44 & 0.07 \\
+Detectors, near 8--30\,m (all variants) & 0.50--0.53 & $\le 0.07$ & 0.00 \\
+Detectors, any box (all variants)       & 0.22--0.54 & $\le 0.10$ & $\le 0.09$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+By type, at the untuned cut of 0 (where the 8B is cautious, recall 0.22 overall), what it does catch is thin:
+poles (0.44 of 131 frames) and wires (0.26 of 149 for 3\,cm, 0.29 of 102 for 1\,cm). It catches none of the boxes or
+the ball and almost no glass (0.04 of 50). Per-type recall at the tuned cut is not logged.
 
 \subsection{In flight, its answer is near-uninformative}
-\todo{1893 calls on 60 train data flights: yes on $\sim$80\% whatever is ahead; AUROC placed vs.\ clear 0.58
-(AGENT\_LOG 2026-11-28). Why the bank and the flight disagree: flight calls come from evade/return/climb phases at
-other heights and views. \todo{one figure: yes-rate by truth class}.}
+\label{sec:judge-flight}
+The bank result did not carry over to flight. We flew 60 training seeds with a policy that asks on every eligible
+frame and logged every answer with the simulator's truth for that frame (1{,}893 calls). The 8B said ``yes'' on 80\%
+of calls where nothing was within 30\,m ($n=1{,}188$), on 82\% where map scenery was in the way ($n=144$), and on 87\%
+where a placed obstacle was ($n=15$). Its score separates placed obstacles from clear frames with AUROC 0.58 only.
+In other words, inside flights the answer is close to a constant ``yes''.
+
+We think the difference comes from where flight calls happen, not from the model changing. Bank frames are level
+cruise views. In flight, most calls come while the drone is already evading, returning to its line or bypassing
+(evade 696, return 415, bypass 262 and cruise only 396 calls), at other heights and with buildings and ground in
+the corridor. \todo{One figure: yes-rate by truth class, flight vs.\ bank. Mark the explanation as our reading,
+not a measured cause.}
 
 \subsection{A probe on the frozen hidden state}
-\todo{Logistic head on the 8B's last-token hidden state (layers $-1$, $-9$, $-18$), labels from simulator truth offline
-(hazard $<8$\,m vs.\ nothing within 30\,m), 5-fold seed CV and leave-one-start-pose-out (vlm/probe.py).}
-\todo{The confound and its fix, a short honest paragraph: with ``clear'' requiring no ground within 30\,m, no
-cruise-height frame could be clear and camera height alone reached AUROC 0.99 at $\le$4\,m; clear now ignores the
-ground (results/vlm\_probe/qwen8b vs.\ qwen8b\_ig).}
-\todo{Table, depth-missed train frames, recall at FPR 0.15: 8B score 0.61 AUROC / 0.29 recall; height only 0.67 / 0.38;
-probe (layer $-9$) 0.91 / 0.82; cruise height ($\le$3\,m) 0.70/0.39, 0.55/0.14, 0.80/0.58; pose hold-out 0.86--0.88
-AUROC (results/vlm\_probe/qwen8b\_ig, qwen8b\_ig\_cruise).}
+\label{sec:judge-probe}
+If the model's answer is uninformative, its internal state may still be informative. We keep the 8B frozen and
+train only a logistic-regression head on the last token's hidden state (layers $-1$, $-9$ and $-18$ of the language
+model) from the same forward pass the judge already makes, so asking costs no more. Inputs are exactly the flight
+inputs (overlay, crop, prompt). The data are 4{,}960 saved frames from 120 training flights (60 seeds, a policy that
+never asks and one that always asks). Labels come from the simulator, offline only: positive if a placed obstacle or
+map scenery inside the flight tube is within 8\,m, clear if neither is within 30\,m, other frames excluded. We
+report 5-fold cross-validation grouped by seed and a harder split that holds out one of the six start poses at a
+time. The layer and the regularisation are chosen on the seed folds, which is mildly optimistic; the closed-loop
+sweep on validation seeds (\cref{sec:judge-in-flight}) is the real test.
+
+\paragraph{A confound we caught.} Our first label required ``no surface within 30\,m'' for a clear frame, and that
+included the ground. At cruise height the camera always sees the ground within 30\,m, so clear frames were almost
+all high frames and hazards almost all low ones. The probe then reached AUROC 0.98, but camera height alone, with no
+image at all, reached 0.99 on frames at or below 4\,m, where the probe reached only 0.84. The 0.98 was largely
+height. We changed the label so that ``clear'' ignores the ground (ground hits on these frames are at least 10.3\,m
+away, so no hazard closer than 8\,m is hidden by this), and we added height alone as a baseline that every judge
+must beat. We report only the corrected numbers below.
+
+\begin{table}[t]
+\centering
+\caption{Frames the fast stack missed (estimated corridor clear at 8\,m), training flights, labels with the ground
+ignored. Recall at the cut where FPR is 0.15. Seed-grouped 5-fold CV; ``pose out'' holds out one start pose at a
+time (all frames of that height range); $^\dagger$range over layers $-1$, $-9$, $-18$. Source: \texttt{results/vlm\_probe/qwen8b\_ig} and \texttt{qwen8b\_ig\_cruise}.}
+\label{tab:probe}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{All heights (3{,}430 fr., 368 pos.)} & \multicolumn{2}{c}{$\le 3$\,m (1{,}210 fr., 248 pos.)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Scorer & AUROC & Recall & AUROC & Recall \\
+\midrule
+8B yes/no score           & 0.61 & 0.29 & 0.70 & 0.39 \\
+Camera height only        & 0.67 & 0.38 & 0.55 & 0.14 \\
+Probe, layer $-9$         & \textbf{0.91} & \textbf{0.82} & \textbf{0.80} & \textbf{0.57} \\
+\midrule
+Probe, pose held out$^\dagger$ & 0.86--0.88 & 0.69--0.72 & 0.71--0.77 & 0.43--0.53 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{tab:probe} shows the result. Before looking at the numbers we fixed the rule for adopting the probe: on
+depth-missed frames, it must beat both the raw 8B score and height alone at FPR 0.15, also with a start pose held
+out. It does, at every height. Over all heights it also passes D23's absolute bar (recall 0.82); at cruise height
+it falls just short (0.57, and 0.43--0.53 with the pose held out). Placed obstacles are only 49 of the labelled
+frames (32 of them glass), so we make no per-family claims; most positives are map scenery in the flight tube.
+
+For flight, the head is exported as plain numbers and applied to the hidden state inside the judge
+(\texttt{vlm/probe\_judge.py}). It answers ``yes'' when its score exceeds the cut that gave FPR 0.15 on
+out-of-fold training scores (layer $-9$).
 
 \subsection{Open-vocabulary detectors do not replace it}
-\todo{YOLOE, YOLO-World, hosted Ultralytics VLM1 (PP, vlm/detector\_judge.py): with a distance cut from the fast
-stack's depth, recall on depth-missed frames $\approx 0$ (circular: the depth that missed ranges the box); without it a
-box always overlaps the corridor (FPR $\approx 1$). Reported as a negative result.}
+\label{sec:judge-detectors}
+A natural cheaper judge is an open-vocabulary detector asked for the hazard classes: we tried YOLOE, YOLO-World and
+the hosted Ultralytics VLM1 (2B, 4B). They fail on this task for two structural reasons (\cref{tab:judge-bank}).
+To decide whether a box is near, a detector needs a distance, and the only one available at runtime is the fast
+stack's depth; on exactly the frames we care about, that depth says ``far'', so recall stays at or below 0.07.
+Without a distance, some box always overlaps the corridor (buildings, road, sky clutter), so the detector says
+``yes'' on nearly every frame (FPR $\approx 1$ when any box counts, AUROC below 0.5 for most variants), and a stricter
+cut tuned on validation leaves recall at or below 0.10. On a 48-frame
+sample, the hosted VLM1 models reached AUROC 0.50--0.55. We report this as a negative result.
