@@ -306,3 +306,8 @@
 - Sanity check: frozen settings equal v4 field by field; seeds resolve to 100 test seeds; laptop pytest 260 passed, 1 skipped.
 - Unblocked: test sweep on the A100 (~6 h, one job). Still blocked: D24 / freeze sign-off by a teammate; v5 on a second test block needs a D14 Decision-log row.
 - Backup reminder: `configs/` touched.
+
+## 2026-12-09  |  619f8eb  |  eval: demo_videos for the presentation (branch B/ultralytics-vlm)
+- Advances: M7.3 (presentation videos). `eval/demo_videos.py` + `tests/test_demo_videos.py`: flies candidate seeds with `eval.flight_video` until quotas (2 landed, 1 crashed, 1 lost) are full; val tries the v4 seeds whose gate_mlp outcome agreed in both runs (101064 crashed, 101061 lost, 101086 and 101077 landed) first; train has no earlier probe flights, so it searches from 100000 (max 25).
+- Sanity check: laptop pytest 264 passed, 1 skipped.
+- Unblocked: demo video job on the A100 (~1.5 h). Backup reminder: no `configs/` change.
