@@ -301,7 +301,7 @@
 - Advances: M5 curve input / judge choice. Same config and code as PP's job 68210; outcomes differ on 0/7/10/15 of 40 flights (never/oracle/gate_mlp/always). Pooled 80 flights: never 50, always 10, gate_mlp 17, oracle 12 crashes. Frames differ before the first VLM call (sim not pixel-repeatable), not a VLM sampling issue.
 - Sanity check: none needed (results only); per-seed comparison done on the laptop.
 
-## 2026-12-09  |  <this commit>  |  sim: freeze scenario settings for the test runs (branch B/ultralytics-vlm)
+## 2026-12-09  |  416b1dd  |  sim: freeze scenario settings for the test runs (branch B/ultralytics-vlm)
 - Advances: M6.8 (final test runs). `configs/scenario.yaml` frozen (checksum c83eafecf616, = v4 settings and starts); `configs/sweeps/airsim_cone_vlm_probe_test.yaml` (test 101500-101599, 4 policies, probe judge).
 - Sanity check: frozen settings equal v4 field by field; seeds resolve to 100 test seeds; laptop pytest 260 passed, 1 skipped.
 - Unblocked: test sweep on the A100 (~6 h, one job). Still blocked: D24 / freeze sign-off by a teammate; v5 on a second test block needs a D14 Decision-log row.
