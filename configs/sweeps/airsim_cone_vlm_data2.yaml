@@ -1,0 +1,38 @@
+# Probe data round 2 (AGENT_LOG 2026-12-09 17:00): more placed obstacles, wires above all, in front of the camera. TRAIN seeds only,
+# disjoint from round 1 (100000-100059). Same as configs/sweeps/airsim_cone_vlm_data.yaml (judge, poses, controller, policies) except:
+#   seeds skip 60 n 120 (100060-100179), p_in_path 0.9 (round 1: 0.35), save_every 2 (round 1: 5), save_dir and out.
+# p_in_path changes the TRAINING courses only; val/test stay at the frozen 0.35 (configs/scenario.yaml).
+# Expected (scenario generator, no flights): 616 of 677 obstacles in the path, 150 wires (round 1: 104 and 31, giving 7 wire
+# frames); [UNVERIFIED] ~85 labelled wire frames. Judge = raw 8B as in round 1, so the always-flight pictures match round 1's.
+# Size [estimate]: 240 flights ~3.5 h A100, ~25k saved frames (~1 GB each 1k frames on scratch [UNVERIFIED]); features ~1.2 h.
+# One job, flights then features (resumable: resubmit the same command if the wall time runs out):
+#   sbatch -A <account> --time=08:00:00 --job-name=pp-data2 --export=ALL,PA_ENV=/scratch/dns5508/envs/pa,HF_HOME=/scratch/$USER/hf,CMD="python -m eval.sweep --config configs/sweeps/airsim_cone_vlm_data2.yaml && python -m vlm.features --logs 'results/sweeps/cone_vlm_data2/flights/*.jsonl' --out results/vlm_features/qwen8b_data2 --model Qwen/Qwen3-VL-8B-Instruct --layers -1 -9 -18" hpc/airsim_job.sbatch
+starts: &starts
+  - [-150.0, 50.0, 180.0, 140.0]   # old pose 1
+  - [150.0, -150.0, 0.0, 80.0]     # old pose 4
+  - [-50.0, 50.0, 270.0, 91.0]     # B
+  - [-150.0, -150.0, 90.0, 76.0]   # new
+  - [-150.0, 150.0, 0.0, 68.0]     # new
+  - [150.0, 150.0, 270.0, 77.0]    # D: map objects in the mission area (city)
+backend: airsim
+backend_kw: {configs: "${PP_SIM_CONFIGS}", scene_file: scene_cap_400.jsonc, starts: *starts}
+stack: da2
+judge: qwen
+judge_kw: {model_id: Qwen/Qwen3-VL-8B-Instruct, prompt_key: cross, tau: -3.25, direction: false}
+delay_s: 1.0
+split: train
+seeds: {file: configs/seeds.yaml, skip: 60, n: 120}
+scenario:
+  layout: cone
+  n_obstacles: [3, 8]
+  min_gap_m: 5.0
+  p_in_path: 0.9
+  alt_range_m: [1.8, 2.2]
+  families: [pole_10cm_axis_y, wire_3cm_axis_z, wire_1cm_axis_z, box_1m_grey, box_1m_black, wall_white_featureless, glass_pane_alpha20, ball_20cm_red]
+controller: {avoid_mode: choose}
+loop: {t_max: 120.0, vlm_response: sidestep, save_dir: results/vlm_data2/raw, save_every: 2}
+policies:
+  - {name: never, policy: never}                    # pictures at cruise height along the course
+  - {name: always, policy: always, cooldown_s: 1.0}  # pictures from evasions: higher, turned, near map scenery
+out: results/sweeps/cone_vlm_data2
+flight_logs: true
