@@ -3,6 +3,9 @@
     python -m vlm.probe --features results/vlm_features/qwen8b --results results/sweeps/cone_vlm_data/results.jsonl \\
         --out results/vlm_probe/qwen8b [--d-pos 8 --d-clear 30]
 
+Several data rounds train one probe: give one ``--features`` directory and one ``--results`` file per round (any
+order). Rounds must use disjoint seeds, so the seed-grouped folds stay grouped across rounds.
+
 Why: on the 60 train data flights the 8B said yes on ~80% of calls whatever was ahead (AUROC of its yes/no score
 0.56 to 0.58, AGENT_LOG 2026-11-28). This fits a linear head on the hidden state ``vlm.features`` stored, with labels
 from the simulator's true distances (offline only, CLAUDE.md rule 5). At run time the probe reads only the VLM's
@@ -94,6 +97,32 @@ def depth_estimates(index: Sequence[dict[str, Any]]) -> dict[tuple[str, float], 
     return out
 
 
+def _paths(x: str | Path | Sequence[str | Path]) -> list[Path]:
+    return [Path(x)] if isinstance(x, (str, Path)) else [Path(v) for v in x]
+
+
+def _load_layer(features: Sequence[Path], layer: int) -> np.ndarray:
+    """Hidden states of one layer for all feature directories, rows in the order of their concatenated indexes."""
+    from vlm.features import load
+
+    return np.concatenate([load(f, layer)[1] for f in features], axis=0)
+
+
+def placed_weights(kinds: np.ndarray) -> np.ndarray:
+    """Per-frame weights that give the placed-hazard positives the same total weight as the scenery positives (the
+    placed ones are what crashes the drone, and they are few: 49 vs 440 frames in round 1). Other frames weigh 1."""
+    w = np.ones(kinds.size)
+    n_placed, n_scenery = int((kinds == "placed").sum()), int((kinds == "scenery").sum())
+    if n_placed and n_scenery > n_placed:
+        w[kinds == "placed"] = n_scenery / n_placed
+    return w
+
+
+def _fit(c: float, X: np.ndarray, y: np.ndarray, w: np.ndarray | None):
+    m = _model(c)
+    return m.fit(X, y) if w is None else m.fit(X, y, logisticregression__sample_weight=w)
+
+
 def _model(c: float):
     from sklearn.linear_model import LogisticRegression
     from sklearn.pipeline import make_pipeline
@@ -126,7 +155,8 @@ def _folds(groups: np.ndarray, k: int, seed: int = 0) -> list[np.ndarray]:
     return [np.flatnonzero(np.isin(groups, part)) for part in np.array_split(g, k) if part.size]
 
 
-def _pick_c(X: np.ndarray, y: np.ndarray, seeds: np.ndarray, grid: Sequence[float]) -> float:
+def _pick_c(X: np.ndarray, y: np.ndarray, seeds: np.ndarray, grid: Sequence[float],
+            w: np.ndarray | None = None) -> float:
     if len(grid) == 1:
         return grid[0]
     best, best_c = -1.0, grid[0]
@@ -135,7 +165,7 @@ def _pick_c(X: np.ndarray, y: np.ndarray, seeds: np.ndarray, grid: Sequence[floa
         for te in _folds(seeds, 3, seed=1):
             tr = np.setdiff1d(np.arange(y.size), te)
             if 0 < y[tr].sum() < tr.size:
-                s[te] = _model(c).fit(X[tr], y[tr]).decision_function(X[te])
+                s[te] = _fit(c, X[tr], y[tr], None if w is None else w[tr]).decision_function(X[te])
         m = ~np.isnan(s)
         a = auroc(y[m], s[m])
         if a == a and a > best:
@@ -144,7 +174,7 @@ def _pick_c(X: np.ndarray, y: np.ndarray, seeds: np.ndarray, grid: Sequence[floa
 
 
 def out_of_fold(X: np.ndarray, y: np.ndarray, seeds: np.ndarray, test_sets: list[np.ndarray],
-                grid: Sequence[float] = C_GRID) -> tuple[np.ndarray, list[float]]:
+                grid: Sequence[float] = C_GRID, w: np.ndarray | None = None) -> tuple[np.ndarray, list[float]]:
     """Out-of-fold probe scores; each outer fold picks C on its own training part."""
     s = np.full(y.size, np.nan)
     cs = []
@@ -152,9 +182,10 @@ def out_of_fold(X: np.ndarray, y: np.ndarray, seeds: np.ndarray, test_sets: list
         tr = np.setdiff1d(np.arange(y.size), te)
         if not 0 < y[tr].sum() < tr.size:
             continue
-        c = _pick_c(X[tr], y[tr], seeds[tr], grid)
+        wt = None if w is None else w[tr]
+        c = _pick_c(X[tr], y[tr], seeds[tr], grid, wt)
         cs.append(c)
-        s[te] = _model(c).fit(X[tr], y[tr]).decision_function(X[te])
+        s[te] = _fit(c, X[tr], y[tr], wt).decision_function(X[te])
     return s, cs
 
 
@@ -181,20 +212,29 @@ def summarize(y: np.ndarray, s: np.ndarray, seeds: np.ndarray, kinds: np.ndarray
     return out
 
 
-def run(features: str | Path, results: str | Path, out: str | Path, layers: Sequence[int], d_pos: float = 8.0,
-        d_clear: float = 30.0, grid: Sequence[float] = C_GRID, max_alt: float | None = None,
-        clear_ignores_ground: bool = False, model_id: str = "Qwen/Qwen3-VL-8B-Instruct") -> dict[str, Any]:
+def run(features: str | Path | Sequence[str | Path], results: str | Path | Sequence[str | Path], out: str | Path,
+        layers: Sequence[int], d_pos: float = 8.0, d_clear: float = 30.0, grid: Sequence[float] = C_GRID,
+        max_alt: float | None = None, clear_ignores_ground: bool = False, model_id: str = "Qwen/Qwen3-VL-8B-Instruct",
+        balance_placed: bool = False) -> dict[str, Any]:
     """``max_alt``: keep only frames at or below this height (m). The data flights' clear frames are mostly from
     always-ask flights after a climb (median 8.1 m) and their hazard frames at cruise height (2.35 m), so the camera
-    height alone separates them partly (AUROC ~0.66); this checks the probe without that cue."""
-    from vlm.features import load, read_index
+    height alone separates them partly (AUROC ~0.66); this checks the probe without that cue.
 
-    features, out = Path(features), Path(out)
+    ``features`` / ``results``: one directory / file, or one per data round (rows concatenated in the given order).
+    ``balance_placed``: weight frames with ``placed_weights`` in every fit (folds, C choice and the final model)."""
+    from vlm.features import read_index
+
+    features, out = _paths(features), Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    index = read_index(features)
+    index = [r for f in features for r in read_index(f)]
     if any(r.get("split") == "test" for r in index):
         raise SystemExit("test-split frames in the feature index: probe data is train/val only")
-    pose = poses_of(results)
+    seeds_of = [{int(r["seed"]) for r in read_index(f)} for f in features]
+    for i in range(len(seeds_of)):
+        for j in range(i + 1, len(seeds_of)):
+            if seeds_of[i] & seeds_of[j]:
+                raise SystemExit(f"{features[i]} and {features[j]} share seeds: data rounds must use disjoint seeds")
+    pose = {k: v for r in _paths(results) for k, v in poses_of(r).items()}
     lab = [label(r, d_pos, d_clear, clear_ignores_ground) for r in index]
     keep = np.array([lb is not None and (max_alt is None or (r.get("alt") is not None and float(r["alt"]) <= max_alt))
                      for r, (lb, _) in zip(index, lab)])
@@ -213,11 +253,14 @@ def run(features: str | Path, results: str | Path, out: str | Path, layers: Sequ
     has_alt = all(r.get("alt") is not None for r in rows)
     alt_score = -np.array([float(r["alt"]) for r in rows]) if has_alt else None  # baseline: lower camera = hazard
     fams = np.array([str(r.get("family")) for r in rows])
+    weights = placed_weights(kinds) if balance_placed else None
     seed_sets = _folds(seeds, 5)
     pose_sets = [np.flatnonzero(poses == p) for p in sorted(set(poses))]
 
     report: dict[str, Any] = {
-        "features": str(features), "d_pos": d_pos, "d_clear": d_clear, "max_alt": max_alt,
+        "features": [str(f) for f in features], "balance_placed": balance_placed,
+        "placed_weight": float(weights[kinds == "placed"][0]) if weights is not None and (kinds == "placed").any() else 1.0,
+        "d_pos": d_pos, "d_clear": d_clear, "max_alt": max_alt,
         "clear_ignores_ground": clear_ignores_ground, "n_frames": len(index), "n_labelled": int(y.size),
         "pos": int(y.sum()), "by_type": {k: int((kinds == k).sum()) for k in ("placed", "scenery", "clear")},
         "n_seeds": len(set(seeds)), "poses": {int(p): int((poses == p).sum()) for p in sorted(set(poses))},
@@ -231,10 +274,9 @@ def run(features: str | Path, results: str | Path, out: str | Path, layers: Sequ
     }
     oof: dict[int, np.ndarray] = {}
     for layer in layers:
-        _, X_all = load(features, layer)
-        X = X_all[keep]
-        s_seed, c_seed = out_of_fold(X, y, seeds, seed_sets, grid)
-        s_pose, c_pose = out_of_fold(X, y, seeds, pose_sets, grid)
+        X = _load_layer(features, layer)[keep]
+        s_seed, c_seed = out_of_fold(X, y, seeds, seed_sets, grid, weights)
+        s_pose, c_pose = out_of_fold(X, y, seeds, pose_sets, grid, weights)
         oof[layer] = s_seed
         per_pose = {int(p): summarize(y, s_pose, seeds, kinds, poses == p).get("auroc") for p in sorted(set(poses))}
         entry = {"seed_cv": summarize(y, s_seed, seeds, kinds, families=fams), "pose_cv": summarize(y, s_pose, seeds, kinds),
@@ -248,16 +290,17 @@ def run(features: str | Path, results: str | Path, out: str | Path, layers: Sequ
               f"pose-CV {entry['pose_cv'].get('auroc', float('nan')):.3f}", flush=True)
 
     best = max(layers, key=lambda L: report["layers"][str(L)]["seed_cv"].get("auroc", -1.0))
-    _, X_all = load(features, best)
-    c = _pick_c(X_all[keep], y, seeds, grid)
-    model = _model(c).fit(X_all[keep], y)
+    X = _load_layer(features, best)[keep]
+    c = _pick_c(X, y, seeds, grid, weights)
+    model = _fit(c, X, y, weights)
     cut = cut_at_fpr(y, oof[best], D23_FPR)
     report.update({"best_layer": best, "final_c": c, "final_cut": cut})
     with open(out / "probe.pkl", "wb") as f:
         pickle.dump({"model": model, "layer": best, "cut": cut, "d_pos": d_pos, "d_clear": d_clear,
-                     "features": str(features)}, f)
+                     "features": [str(f) for f in features], "balance_placed": balance_placed}, f)
     head = export_head(model, layer=best, cut=cut, model_id=model_id, d_pos=d_pos, d_clear=d_clear,
-                       clear_ignores_ground=clear_ignores_ground, max_alt=max_alt, c=c, features=str(features))
+                       clear_ignores_ground=clear_ignores_ground, max_alt=max_alt, c=c,
+                       features=[str(f) for f in features], balance_placed=balance_placed)
     (out / "probe.json").write_text(json.dumps(head))
     (out / "report.json").write_text(json.dumps(report, indent=2))
     (out / "report.md").write_text(to_markdown(report))
@@ -279,7 +322,9 @@ def to_markdown(rep: dict[str, Any]) -> str:
              ("Clear = no placed obstacle or flight-tube scenery within d_clear; the ground is ignored.\n"
               if rep.get("clear_ignores_ground") else ""),
              f"{rep['n_labelled']} labelled frames of {rep['n_frames']} ({rep['by_type']}), {rep['n_seeds']} train seeds, "
-             f"poses {rep['poses']}. Best layer {rep['best_layer']} (picked on seed-CV AUROC), C {rep['final_c']}.\n",
+             f"poses {rep['poses']}. Features: {', '.join(rep['features']) if isinstance(rep['features'], list) else rep['features']}.\n",
+             (f"Placed-hazard frames weighted x{rep['placed_weight']:.1f} in every fit.\n" if rep.get("balance_placed") else ""),
+             f"Best layer {rep['best_layer']} (picked on seed-CV AUROC), C {rep['final_c']}.\n",
              "## Seed-grouped CV (5 folds)\n", head + f"| VLM yes/no score {_fmt(rep['vlm_score']['seed_cv'])}"
              + (f"\n| height only (lower = hazard) {_fmt(rep['height_only']['seed_cv'])}" if "height_only" in rep else "")]
     for L, e in rep["layers"].items():
@@ -311,8 +356,9 @@ def to_markdown(rep: dict[str, Any]) -> str:
 
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("--features", required=True, help="vlm.features output directory")
-    p.add_argument("--results", required=True, help="results.jsonl of the data-flight sweep (start pose per episode)")
+    p.add_argument("--features", required=True, nargs="+", help="vlm.features output directory, one per data round")
+    p.add_argument("--results", required=True, nargs="+",
+                   help="results.jsonl of the data-flight sweep(s) (start pose per episode), one per data round")
     p.add_argument("--out", required=True)
     p.add_argument("--layers", type=int, nargs="+", default=[-1, -9, -18])
     p.add_argument("--d-pos", type=float, default=8.0)
@@ -322,10 +368,12 @@ def main(argv: list[str] | None = None) -> None:
                    help="the VLM the features came from (vlm.features --model); recorded in probe.json for the judge")
     p.add_argument("--clear-ignores-ground", action="store_true",
                    help="'clear' ignores the ground (else no cruise-height frame can be clear; see label())")
+    p.add_argument("--balance-placed", action="store_true",
+                   help="weight placed-hazard frames so their total equals the scenery positives' (placed_weights)")
     a = p.parse_args(argv)
     start = time.time()
     rep = run(a.features, a.results, a.out, a.layers, a.d_pos, a.d_clear, max_alt=a.max_alt,
-              clear_ignores_ground=a.clear_ignores_ground, model_id=a.model)
+              clear_ignores_ground=a.clear_ignores_ground, model_id=a.model, balance_placed=a.balance_placed)
     print(to_markdown(rep))
     print(f"done in {time.time() - start:.0f} s -> {a.out}")
 

@@ -250,3 +250,8 @@ results/sweeps/b1_flights/*
 flights/*
 b2_101084_true/*
 b2_101150_true/*
+
+# Probe data (download from the HPC, never commit; keep index.jsonl and results.jsonl)
+results/vlm_features/*/shard_*.npz
+results/vlm_data*/
+results/sweeps/cone_vlm_data*/flights/

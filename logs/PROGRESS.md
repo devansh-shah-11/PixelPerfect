@@ -318,11 +318,8 @@
 - Unblocked: data flights + feature extraction on the A100 (~5 h, one job). Still blocked: retrain (needs `vlm.probe` to read two feature dirs / results files), v5 val sweep.
 - Backup reminder: `configs/` touched.
 
-## 2026-12-09  |  (this commit)  |  eval: test run of the v4 probe setup (branch B/ultralytics-vlm)
-- Advances: M6.8. results/sweeps/cone_vlm_probe_test (job 69795, 100 test seeds, flown once): crashes never 61, oracle 14, gate_mlp 29, always 16; calls/flight 0 / 2.9 / 13.5 / 24.8. gate beats never (p < 0.01), is less safe than always (+0.13, p 0.03) at about half the calls.
-- Also covers c0509c2 (v4 val, job 68210) and the detector reports. Unblocked: report test table and figure (eval/report_points.py). Backup reminder: no configs/ change.
-
-## 2026-12-10  |  f9a6a1d  |  docs: 3-slide progress presentation and its plan (branch B/ultralytics-vlm)
-- Advances: M7.6 (slides and rehearsal). `report/presentation_plan.md` (guidelines → choices, slide content, speaker notes, timing, sources) and `report/slides.pptx` (3 slides, native charts, speaker notes).
-- Sanity check: pptx format validator passed; slides rendered through Keynote and checked by eye (no LibreOffice on the laptop); every number traced to a logged file (plan §6).
-- Still open: read CoDrone and AESOP before presenting; speaker split; rehearsal with a timer. Backup reminder: no configs/ change.
+## 2026-12-09  |  0aa606c  |  vlm: probe v5, trained on data rounds 1 + 2, and its val sweep config (branch B/probe-v5)
+- Advances: probe improvement (judge for v5; M6.6 input). Data flights + features done in job 69713 (240 flights, 23542 frames). `vlm.probe` reads several rounds and has `--balance-placed`; v5 candidate `results/vlm_probe/qwen8b_r12_bal` (layer -18, seed-CV AUROC 0.972, placed recall 0.92 at FPR 0.15). `configs/sweeps/airsim_cone_vlm_probe_v5.yaml` = v4 config with the new probe path and out.
+- Sanity check: laptop pytest 268 passed, 1 skipped; `probe.json` scores equal sklearn `decision_function` on 300 round-2 frames (max abs diff 5e-6).
+- Unblocked: v5 val sweep (A100, ~2.5 h, 40 val seeds x 4 policies). Still blocked: test run for v5 needs a Decision-log row (second use of test seeds, D14).
+- Backup reminder: `configs/` touched.

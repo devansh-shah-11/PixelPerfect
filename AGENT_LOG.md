@@ -893,3 +893,18 @@
 - Assumptions: [UNVERIFIED] CoDrone and AESOP claims come from `report/related_work.md`, which says neither was read in full. [UNVERIFIED] "26 of 39 crashes are wires" taken from the 2026-12-09 14:00 entry, not recomputed. [UNVERIFIED] PowerPoint rendering (per-bar highlight, GIF animation) not checked; only Keynote.
 - Outcome: success.
 - Follow-ups: read CoDrone and AESOP; open the deck in PowerPoint; speaker split and timed rehearsal; then merge `origin/B/ultralytics-vlm` into `B/probe-v5`.
+
+## 2026-12-09 23:30  |  vlm  |  Probe retrain on data rounds 1 + 2 (laptop)
+- Member: DS
+- Request: train the probe on the round-2 data flights (job 69713), new branch first ("lets checkout to another branch now - then do next tasks").
+- Action: laptop. Branch `B/probe-v5` from `6947ef4`. Job 69713 (commit 8595375, A100) flew 240 train flights (100060-100179, never + always, p_in_path 0.9) and ran `vlm.features` in the same job (23542 frames, 3995 s), so no separate feature job. Data unpacked into `results/` (round 1: 10 shards + 120 logs from `~/Downloads/probe_inputs.tgz`; round 2: 48 shards + 240 logs); shard rows equal index rows for both. `.gitignore`: feature shards, `results/vlm_data*/`, `results/sweeps/cone_vlm_data*/flights/`. `vlm/probe.py`: `--features`/`--results` take one path per round (rows concatenated, rounds sharing seeds refused), `--balance-placed` (`placed_weights`: placed positives' total weight = scenery positives'), used in every fit (folds, C choice, final). 4 new tests; laptop pytest 268 passed, 1 skipped.
+- Evidence (seed-grouped 5-fold CV, d_pos 8, d_clear 30, clear ignores ground; 20773 labelled frames: placed 258, scenery 2626, clear 17889; 180 seeds; all frames / depth-missed):
+  - shipped v4 probe (round 1 only, layer -9) on round-2 frames, its own cut (held-out seeds, FPR 0.092): AUROC 0.959 / 0.947, placed recall 0.77 / 0.76, wire_1cm 0.57 (n=14), wire_3cm 0.26 (n=19).
+  - `qwen8b_r12` (unweighted), best layer -18: AUROC 0.973 / 0.965, placed 0.89 / 0.90, wire_1cm 0.67 / 0.72 (n=18), wire_3cm 0.55 / 0.59 (n=22); pose-CV 0.894.
+  - `qwen8b_r12_bal` (placed x10.2), best layer -18: AUROC 0.972 / 0.964, placed 0.92 / 0.92, wire_1cm 0.72 / 0.72, wire_3cm 0.55 / 0.55; pose-CV 0.887.
+- Decisions & alternatives: by the pass rule written at 17:00 (placed recall up on all and depth-missed frames, AUROC drop <= 0.01), `qwen8b_r12_bal` beats `qwen8b_r12` (+0.03 / +0.02 placed, -0.001 AUROC); recommended as v5 candidate. Wire counts are small (40 frames), per-family numbers are noise-level.
+- Assumptions: [UNVERIFIED] the round-1 baseline numbers (AUROC 0.932, placed 0.80) are on different frames, so "better than v4" is not a like-for-like claim; the like-for-like check is the closed-loop val sweep. Round 2 gave 33 wire frames within 8 m, not the ~85 estimated at 17:00 (estimate was wrong; glass dominates placed frames, 182 of 258).
+- Outcome: success (training); no flight test yet.
+- Reproducibility: branch `B/probe-v5` (uncommitted), features `results/vlm_features/qwen8b` (job 46090) + `results/vlm_features/qwen8b_data2` (job 69713), results files `results/sweeps/cone_vlm_data{,2}/results.jsonl`, model Qwen/Qwen3-VL-8B-Instruct, outputs `results/vlm_probe/qwen8b_r12{,_bal}/`, ~1290 s each on laptop CPU.
+- Update (same day, commit 0aa606c): `configs/sweeps/airsim_cone_vlm_probe_v5.yaml` = v4 config with only `judge_kw.probe` (qwen8b_r12_bal) and `out` changed; `probe.json` scores equal sklearn on 300 round-2 frames (max abs diff 5e-6). Committed on `B/probe-v5`, not pushed.
+- Follow-ups: push, then DS submits the v5 val sweep (A100, `--time=06:00:00`); compare with v4 (jobs 67314, 68210) row for row.
