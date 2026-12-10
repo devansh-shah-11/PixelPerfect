@@ -885,4 +885,5 @@
 - Assumptions: [UNVERIFIED] the round-1 baseline numbers (AUROC 0.932, placed 0.80) are on different frames, so "better than v4" is not a like-for-like claim; the like-for-like check is the closed-loop val sweep. Round 2 gave 33 wire frames within 8 m, not the ~85 estimated at 17:00 (estimate was wrong; glass dominates placed frames, 182 of 258).
 - Outcome: success (training); no flight test yet.
 - Reproducibility: branch `B/probe-v5` (uncommitted), features `results/vlm_features/qwen8b` (job 46090) + `results/vlm_features/qwen8b_data2` (job 69713), results files `results/sweeps/cone_vlm_data{,2}/results.jsonl`, model Qwen/Qwen3-VL-8B-Instruct, outputs `results/vlm_probe/qwen8b_r12{,_bal}/`, ~1290 s each on laptop CPU.
-- Follow-ups: v5 val sweep config (v4 config with the new probe.json) on val 101060-101099; commit; DS approval for the A100 job.
+- Update (same day, commit 0aa606c): `configs/sweeps/airsim_cone_vlm_probe_v5.yaml` = v4 config with only `judge_kw.probe` (qwen8b_r12_bal) and `out` changed; `probe.json` scores equal sklearn on 300 round-2 frames (max abs diff 5e-6). Committed on `B/probe-v5`, not pushed.
+- Follow-ups: push, then DS submits the v5 val sweep (A100, `--time=06:00:00`); compare with v4 (jobs 67314, 68210) row for row.

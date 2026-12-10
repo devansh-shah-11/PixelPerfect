@@ -317,3 +317,9 @@
 - Sanity check: config resolves to 120 train seeds, p_in_path 0.9; laptop pytest 264 passed, 1 skipped.
 - Unblocked: data flights + feature extraction on the A100 (~5 h, one job). Still blocked: retrain (needs `vlm.probe` to read two feature dirs / results files), v5 val sweep.
 - Backup reminder: `configs/` touched.
+
+## 2026-12-09  |  0aa606c  |  vlm: probe v5, trained on data rounds 1 + 2, and its val sweep config (branch B/probe-v5)
+- Advances: probe improvement (judge for v5; M6.6 input). Data flights + features done in job 69713 (240 flights, 23542 frames). `vlm.probe` reads several rounds and has `--balance-placed`; v5 candidate `results/vlm_probe/qwen8b_r12_bal` (layer -18, seed-CV AUROC 0.972, placed recall 0.92 at FPR 0.15). `configs/sweeps/airsim_cone_vlm_probe_v5.yaml` = v4 config with the new probe path and out.
+- Sanity check: laptop pytest 268 passed, 1 skipped; `probe.json` scores equal sklearn `decision_function` on 300 round-2 frames (max abs diff 5e-6).
+- Unblocked: v5 val sweep (A100, ~2.5 h, 40 val seeds x 4 policies). Still blocked: test run for v5 needs a Decision-log row (second use of test seeds, D14).
+- Backup reminder: `configs/` touched.
