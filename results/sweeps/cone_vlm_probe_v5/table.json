@@ -1,0 +1,170 @@
+{
+ "always": {
+  "flights": 40,
+  "judges": [
+   "qwen3-vl-8b-probe-L-18"
+  ],
+  "crash_rate": 0.15,
+  "crash_rate_ci": [
+   0.07061187676107432,
+   0.29072324495985025
+  ],
+  "crashes_per_km": 1.548113430271036,
+  "success_rate": 0.575,
+  "success_rate_ci": [
+   0.42195068426904103,
+   0.7149060753621894
+  ],
+  "mission_time_s_mean": 64.15,
+  "mission_time_s_median": 60.05,
+  "avg_speed_mps": 1.5103994544037411,
+  "calls_per_flight": 31.875,
+  "outcomes": {
+   "landed": 23,
+   "crashed": 6,
+   "left_area": 0,
+   "lost": 11,
+   "timeout": 0
+  },
+  "query_rate": 0.09876065065840434,
+  "delay_charged_s_per_flight": 31.875,
+  "latency_s": {
+   "p50": 0.15667826400022022,
+   "p95": 0.17122051680071307,
+   "p99": 0.18420880647981902
+  },
+  "safety_retained": {
+   "seeds": 40,
+   "safety_retained": 0.8636363636363635,
+   "ci_low": 0.6315302144249512,
+   "ci_high": 1.111111111111111,
+   "reference": "oracle"
+  }
+ },
+ "gate_mlp": {
+  "flights": 40,
+  "judges": [
+   "qwen3-vl-8b-probe-L-18"
+  ],
+  "crash_rate": 0.15,
+  "crash_rate_ci": [
+   0.07061187676107432,
+   0.29072324495985025
+  ],
+  "crashes_per_km": 1.7610005300611595,
+  "success_rate": 0.7,
+  "success_rate_ci": [
+   0.5456998105658182,
+   0.8192515484507963
+  ],
+  "mission_time_s_mean": 44.705,
+  "mission_time_s_median": 44.349999999999994,
+  "avg_speed_mps": 1.9053539872497482,
+  "calls_per_flight": 17.1,
+  "outcomes": {
+   "landed": 28,
+   "crashed": 6,
+   "left_area": 0,
+   "lost": 6,
+   "timeout": 0
+  },
+  "query_rate": 0.06194529976453541,
+  "delay_charged_s_per_flight": 17.1,
+  "latency_s": {
+   "p50": 0.15707240300002923,
+   "p95": 0.17382105134934137,
+   "p99": 0.19246518683041347
+  },
+  "safety_retained": {
+   "seeds": 40,
+   "safety_retained": 0.8636363636363635,
+   "ci_low": 0.625,
+   "ci_high": 1.1111111111111112,
+   "reference": "oracle"
+  }
+ },
+ "never": {
+  "flights": 40,
+  "judges": [
+   "qwen3-vl-8b-probe-L-18"
+  ],
+  "crash_rate": 0.625,
+  "crash_rate_ci": [
+   0.4703243901750228,
+   0.7577702092103612
+  ],
+  "crashes_per_km": 17.679789313486708,
+  "success_rate": 0.375,
+  "success_rate_ci": [
+   0.24222979078963872,
+   0.5296756098249772
+  ],
+  "mission_time_s_mean": 7.6125,
+  "mission_time_s_median": 7.6,
+  "avg_speed_mps": 4.643822660098522,
+  "calls_per_flight": 0.0,
+  "outcomes": {
+   "landed": 15,
+   "crashed": 25,
+   "left_area": 0,
+   "lost": 0,
+   "timeout": 0
+  },
+  "query_rate": 0.0,
+  "delay_charged_s_per_flight": 0.0,
+  "latency_s": {
+   "p50": NaN,
+   "p95": NaN,
+   "p99": NaN
+  },
+  "safety_retained": {
+   "seeds": 40,
+   "safety_retained": 0.0,
+   "ci_low": 0.0,
+   "ci_high": 0.0,
+   "reference": "oracle"
+  }
+ },
+ "oracle": {
+  "flights": 40,
+  "judges": [
+   "qwen3-vl-8b-probe-L-18"
+  ],
+  "crash_rate": 0.075,
+  "crash_rate_ci": [
+   0.025836025573262464,
+   0.19864233651643165
+  ],
+  "crashes_per_km": 1.0279936374047134,
+  "success_rate": 0.85,
+  "success_rate_ci": [
+   0.7092767550401498,
+   0.9293881232389256
+  ],
+  "mission_time_s_mean": 23.285,
+  "mission_time_s_median": 19.75,
+  "avg_speed_mps": 3.1332467253596734,
+  "calls_per_flight": 2.35,
+  "outcomes": {
+   "landed": 34,
+   "crashed": 3,
+   "left_area": 0,
+   "lost": 3,
+   "timeout": 0
+  },
+  "query_rate": 0.011225220921901122,
+  "delay_charged_s_per_flight": 2.35,
+  "latency_s": {
+   "p50": 0.158942699000022,
+   "p95": 0.16920483444988577,
+   "p99": 9.945270471479002
+  },
+  "safety_retained": {
+   "seeds": 40,
+   "safety_retained": 1.0,
+   "ci_low": 1.0,
+   "ci_high": 1.0,
+   "reference": "oracle"
+  }
+ }
+}
