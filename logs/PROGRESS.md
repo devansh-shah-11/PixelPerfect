@@ -321,3 +321,8 @@
 ## 2026-12-09  |  (this commit)  |  eval: test run of the v4 probe setup (branch B/ultralytics-vlm)
 - Advances: M6.8. results/sweeps/cone_vlm_probe_test (job 69795, 100 test seeds, flown once): crashes never 61, oracle 14, gate_mlp 29, always 16; calls/flight 0 / 2.9 / 13.5 / 24.8. gate beats never (p < 0.01), is less safe than always (+0.13, p 0.03) at about half the calls.
 - Also covers c0509c2 (v4 val, job 68210) and the detector reports. Unblocked: report test table and figure (eval/report_points.py). Backup reminder: no configs/ change.
+
+## 2026-12-10  |  f9a6a1d  |  docs: 3-slide progress presentation and its plan (branch B/ultralytics-vlm)
+- Advances: M7.6 (slides and rehearsal). `report/presentation_plan.md` (guidelines → choices, slide content, speaker notes, timing, sources) and `report/slides.pptx` (3 slides, native charts, speaker notes).
+- Sanity check: pptx format validator passed; slides rendered through Keynote and checked by eye (no LibreOffice on the laptop); every number traced to a logged file (plan §6).
+- Still open: read CoDrone and AESOP before presenting; speaker split; rehearsal with a timer. Backup reminder: no configs/ change.
