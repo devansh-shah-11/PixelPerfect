@@ -317,3 +317,7 @@
 - Sanity check: config resolves to 120 train seeds, p_in_path 0.9; laptop pytest 264 passed, 1 skipped.
 - Unblocked: data flights + feature extraction on the A100 (~5 h, one job). Still blocked: retrain (needs `vlm.probe` to read two feature dirs / results files), v5 val sweep.
 - Backup reminder: `configs/` touched.
+
+## 2026-12-09  |  (this commit)  |  eval: test run of the v4 probe setup (branch B/ultralytics-vlm)
+- Advances: M6.8. results/sweeps/cone_vlm_probe_test (job 69795, 100 test seeds, flown once): crashes never 61, oracle 14, gate_mlp 29, always 16; calls/flight 0 / 2.9 / 13.5 / 24.8. gate beats never (p < 0.01), is less safe than always (+0.13, p 0.03) at about half the calls.
+- Also covers c0509c2 (v4 val, job 68210) and the detector reports. Unblocked: report test table and figure (eval/report_points.py). Backup reminder: no configs/ change.
