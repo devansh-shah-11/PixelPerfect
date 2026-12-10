@@ -873,6 +873,27 @@
 - Reproducibility: commit 619f8eb (+ uncommitted log); features `results/vlm_features/qwen8b` (job 46090); `results/sweeps/cone_vlm_data/results.jsonl`; laptop; 10 to 41 s per variant.
 - Follow-ups: step 2 data config (needs DS approval for ~5 A100 hours); retrain with and without placed weighting on old + new data.
 
+## 2026-12-09 23:00  |  vlm, eval  |  Better slow system (probe check, detectors), v4 val run, test run
+- Member: PP. Request: team meeting 12-03 ("8B says yes to everything; try a trained head and Ultralytics detectors / VLM1"), then DS's v4 val sweep, demo videos and the one test run.
+- Probe: first AUROC 0.98 was camera height; at <= 3 m recall 0.54 at FPR 0.15 vs 8B 0.38 (DS's ground-free labels fix it properly). Detectors (YOLOE / YOLO-World job 62225; VLM1 2B/4B hosted, jobs 62259/62301, free credit, $0): boxes over the path on nearly every frame, no confidence signal; negative result (results/detector_*.report.md).
+- v4 val (job 68210, c0509c2): never 25, oracle 6, gate_mlp 7, always 7 of 40; DS's repeat (67314) gave gate 10, always 3. Pooled 80 flights: always 10, oracle 12, gate 17, never 50. Single val runs cannot rank gate vs always.
+- Demo videos (job 69627, gate_mlp, probe judge): 29 GIFs (no ffmpeg on the node), kept on the laptop, not in git.
+- Test run (job 69795, af6ac5f, airsim_cone_vlm_probe_test.yaml, frozen scenario c83eafecf616, test 101500-101599, flown once), crashes of 100: never 61, oracle 14, gate_mlp 29, always 16; calls/flight 0 / 2.9 / 13.5 / 24.8. Paired: gate vs never -0.32 [-0.43, -0.22]; gate vs always +0.13 [+0.02, +0.23], McNemar p 0.03, at -11.3 calls/flight; oracle vs gate -0.15, p 0.01. Probe yes on clear 8.5% (gate) / 8.0% (always), on hazards 69% / 60%: the gate's gap is when it asks (83 vs 129 hazard calls), not the answers. always has 17 lost flights.
+- HPC: course account refused on L4, g4 and 4xA100; job 69626 had 6 NODE_FAILs, cancelled, resubmitted as 69795; a c24 copy (69799, own out) was raced and cancelled while booting, so test seeds flew once.
+- Corrections (user): one log entry per task; I asked about the VLM1 account too late; gave the resume command before it was needed (68665 queued, cancelled); claimed "gate matches always" from one val run, refuted by DS's repeat; my first yes-rate check compared the boolean answer with "yes" (0/1528), fixed.
+- Follow-ups: report the test table with the oracle gap as the headline; gate recall at hazards is the thing to improve.
+
+## 2026-12-10 00:20  |  docs  |  3-slide progress presentation
+- Member: DS
+- Request: plan and build the 3-minute, 3-slide progress talk following the course guidelines ("focus on what you have learned … negative results"; "less is more"); then "make these 2 charts and also make a simplistic powerpoint - make sure every element is easily editable - also have speaker notes".
+- Action: laptop. `report/presentation_plan.md` (several rounds with DS). Deck built with pptxgenjs (layout, text, table, GIFs, notes) plus python-pptx for the two native charts; script and files in the assistant's scratchpad, not the repo. Committed `f9a6a1d` on `B/ultralytics-vlm` (DS moved the deck to `report/slides.pptx`).
+- Decisions & alternatives (DS): 3 slides for the whole team; val column pooled over the 2 v4 runs (/80) instead of one run; no v5 numbers; GIFs uncropped (all views carry the story); slide 3 = 3 simple insights (VLM said yes to everything → probe classifier; thin wires; when to ask matters more than how often). Dropped at DS's request: "the first probe cheated (camera height)" and "the VLM knows but doesn't say it" as lessons. Demo picks: success val 101086 (asks, VLM yes at 11.2 s, lands), failure train 100007 (1 cm wire at 3 s, 0 calls).
+- Corrections: DS asked how the oracle can have VLM calls; answered: ground truth decides only when to ask, the VLM still answers (`policies/base.py` `Oracle`). pptxgenjs charts did not render in Keynote (blank even for a minimal chart); switched charts to python-pptx, which renders in Keynote.
+- Evidence: yes-rates recomputed from `extra.vlm_calls` (raw 8B, data round 1 always: clear 945/1188 = 80%, hazard 131/159 = 82%; probe v4, test always: clear 122/1528 = 8%, hazard 77/129 = 60%); test and val numbers recomputed from `results.jsonl`; latency from `results/vlm_latency_35101.json`; pptx validator passed.
+- Assumptions: [UNVERIFIED] CoDrone and AESOP claims come from `report/related_work.md`, which says neither was read in full. [UNVERIFIED] "26 of 39 crashes are wires" taken from the 2026-12-09 14:00 entry, not recomputed. [UNVERIFIED] PowerPoint rendering (per-bar highlight, GIF animation) not checked; only Keynote.
+- Outcome: success.
+- Follow-ups: read CoDrone and AESOP; open the deck in PowerPoint; speaker split and timed rehearsal; then merge `origin/B/ultralytics-vlm` into `B/probe-v5`.
+
 ## 2026-12-09 23:30  |  vlm  |  Probe retrain on data rounds 1 + 2 (laptop)
 - Member: DS
 - Request: train the probe on the round-2 data flights (job 69713), new branch first ("lets checkout to another branch now - then do next tasks").
