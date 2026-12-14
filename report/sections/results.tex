@@ -1,0 +1,296 @@
+% IV Results (writer B). Every number is copied from report/NUMBERS.md; the ids are listed in comments above each
+% paragraph. Figures read report/figures/crash_vs_calls_test.csv and crash_causes_test.csv (report/build_numbers.py).
+\section{Results}
+\label{sec:results}
+
+\subsection{Saved frames: what each part can see}
+\label{sec:frames}
+
+% ids: bench.frames, bench.family_recall, bench.VLM 2B, bench.VLM 8B, bench.depth + VLM 8B
+\Cref{tab:frames}(a) scores each system on the same 1773 saved frames from training flights of the frame bank
+(657 positive, where the nearest true surface in the corridor is within 8\,m; 1116 negative, where nothing is
+within 30\,m). Depth alone finds 0.26 of the positives with no false alarms. It misses 489 of the 657, and the
+misses are the obstacle types we care about: its recall is 0.00 on the ball, glass, the pole and both wires, and
+1.00 on buildings and walls. The 8B model finds 0.80 of the frames that depth missed (by type: wire 1\,cm 0.87, wire
+3\,cm 0.84, glass 0.87, pole 0.85), the 2B only 0.48. Depth followed by the 8B reaches recall 0.85 at a false-alarm
+rate of 0.14, for a median of 106\,ms per frame on our GPU. This is why the 8B is the slow system in all flights
+below.
+
+\begin{table*}[t]
+\centering
+\caption{What each part can see. (a) Frame bank, 1773 saved training frames (657 positive: true surface within
+8\,m; 1116 negative: nothing within 30\,m). The VLM cut is chosen on validation frames. ``Depth's misses'': recall on
+the 489 positives that depth alone misses. Recall interval: 95\%, resampling whole flights. (b) Frames from flights
+on training courses where the depth estimate called the corridor clear. AUROC, and recall at a false-alarm rate of
+0.15; 5-fold cross-validation grouped by course. The first probe was trained on 60 training courses (3430 frames, 368
+positive), the retrained probe on 180 (19974 frames, 2153 positive).}
+\label{tab:frames}
+\footnotesize
+\begin{minipage}[t]{0.58\textwidth}
+\centering
+\textbf{(a)} Obstacle within 8\,m, frame bank\\[2pt]
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+System & Recall [95\% CI] & False al. & AUROC & Depth's misses & ms (med.) \\
+\midrule
+Depth only        & 0.26 [0.18, 0.33] & 0.00 & 0.73 & --   & 15 \\   % bench.depth only
+VLM 2B            & 0.47 [0.40, 0.54] & 0.09 & 0.76 & 0.48 & 76 \\   % bench.VLM 2B
+VLM 8B            & 0.67 [0.60, 0.73] & 0.14 & 0.79 & 0.80 & 91 \\   % bench.VLM 8B
+Depth + VLM 2B    & 0.61 [0.55, 0.67] & 0.09 & n/a  & --   & 91 \\   % bench.depth + VLM 2B
+Depth + VLM 8B    & \textbf{0.85} [0.81, 0.89] & 0.14 & n/a & -- & 106 \\ % bench.depth + VLM 8B
+\bottomrule
+\end{tabular}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.40\textwidth}
+\centering
+\textbf{(b)} Flight frames that depth missed\\[2pt]
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{First probe data} & \multicolumn{2}{c}{Retrained probe data} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Scorer & AUROC & Recall & AUROC & Recall \\
+\midrule
+Raw 8B yes/no score & 0.612 & 0.29 & 0.617 & 0.32 \\   % probe_v4.depth_missed, probe_v5.depth_missed
+Camera height only  & 0.673 & 0.38 & 0.690 & 0.45 \\
+Linear probe        & \textbf{0.913} & \textbf{0.82} & \textbf{0.964} & \textbf{0.93} \\
+\bottomrule
+\end{tabular}}
+\end{minipage}
+\end{table*}
+
+% ids: data1.always.yes_at_clear, data1.always.yes_at_hazard, probe_v4.depth_missed, probe_v5.depth_missed,
+%      probe_v5.leave_pose_out, probe_v5.wires
+The saved-frame result does not carry over to the raw answer in flight. On flights over training courses that ask
+at every opportunity, the 8B said ``yes'' to 0.80 of calls with nothing within 30\,m (945 of 1188) and to 0.82 of
+calls with a hazard within 8\,m (131 of 159): its answer is close to a constant. \Cref{tab:frames}(b) shows that the
+information is still inside the model. On flight frames where the depth estimate called the corridor clear, the
+8B's own yes/no score ranks hazards with AUROC 0.612, below a scorer that sees only the camera height (0.673). A
+linear probe on the hidden state of the same forward pass reaches 0.913, with recall 0.82 at a false-alarm rate of
+0.15. Retrained on 180 training courses, the probe reaches 0.964 and recall 0.93, against 0.617 for the raw score
+and 0.690 for height. Holding out one start pose at a time lowers it to 0.887 and recall 0.75. Wires stay the
+hardest case: at the same false-alarm rate the retrained probe finds 0.72 of 1\,cm wire frames ($n=18$) and 0.55 of
+3\,cm wire frames ($n=22$), against 0.98 for glass ($n=182$); the raw score finds 0.22, 0.27 and 0.43.
+
+% ids: detectors, gate.val_auroc
+Two further results on saved frames. Open-vocabulary detectors (YOLO-World v8l, YOLOE-26) asked for the hazard
+classes are not a usable slow system. If a box counts only when the depth model places it within 8, 15 or 30\,m,
+they find 0.01 to 0.13 of the hazards; without that limit they flag 0.97 to 1.00 of the clear frames; their AUROC
+is 0.26 to 0.56. The gate, scored offline on validation frames of the frame bank for ``the depth estimate is wrong
+at 8\,m'', reaches AUROC 0.829 [0.753, 0.906]. The variance of the depth estimate in the corridor, a common
+uncertainty signal, reaches 0.425 [0.312, 0.544], below chance, and a gradient-boosted tree on the gate's features
+0.808.
+
+\subsection{Held-out test courses}
+\label{sec:test}
+
+% ids: test.{never,gate,always,oracle}.{crashes,calls_per_flight}, test.paired.gate_vs_never,
+%      test.paired.gate_vs_always, test.paired.oracle_vs_gate, test.paired.oracle_vs_always
+\Cref{tab:test} and \cref{fig:crash_calls} give the main result: 100 held-out test courses, each flown once by
+each policy, with the first probe as the slow system. Without asking, the drone crashes on 61 of 100 courses. The
+gate cuts this to 29 at 13.5 questions per flight. Asking always reaches 16 at 24.8 questions, and the oracle 14 at
+2.9. All policies fly the same courses, so we compare them flight by flight. The crash rate of the gate minus that
+of \pol{never} is $-0.32$ (95\% CI $-0.43$ to $-0.22$): on 35 courses only \pol{never} crashed, on 3 only the gate
+did, and McNemar's test gives $p < 0.001$. The gate still crashes more often than \pol{always}: the difference is
+$+0.13$ (CI 0.02 to 0.23), with 22 courses where only the gate crashed against 9 where only \pol{always} did
+($p = 0.029$); its calls per flight differ from those of \pol{always} by $-11.28$ (CI $-13.7$ to $-8.93$). The oracle minus the gate is $-0.15$ (CI $-0.25$ to $-0.05$, $p = 0.008$). The oracle and \pol{always}
+cannot be told apart ($-0.02$, CI $-0.12$ to 0.08, $p = 0.839$), although the oracle asks 2.9 times per flight and
+\pol{always} 24.8.
+
+\begin{table}[t]
+\centering
+\caption{Held-out test, 100 courses, each flown once per policy, first probe as the slow system. Crash rate with
+Wilson 95\% interval; outcomes of all 100 flights (none timed out); mean VLM calls and flight time per flight.}
+\label{tab:test}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Policy & Crash rate [95\% CI] & Landed & Crashed & Lost & Calls/fl. & Time (s) \\
+\midrule
+\pol{never}  & 0.61 [0.51, 0.70] & 38 & 61 & 1  & 0.0  & 8.7  \\  % test.never.*
+\pol{gate}   & 0.29 [0.21, 0.39] & 63 & 29 & 8  & 13.5 & 35.5 \\  % test.gate.*
+\pol{always} & 0.16 [0.10, 0.24] & 67 & 16 & 17 & 24.8 & 49.7 \\  % test.always.*
+\pol{oracle} & 0.14 [0.09, 0.22] & 84 & 14 & 2  & 2.9  & 22.8 \\  % test.oracle.*
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\pgfplotstableread[col sep=comma]{figures/crash_vs_calls_test.csv}\tabcalls
+\begin{tikzpicture}
+\begin{axis}[
+  width=\columnwidth, height=4.6cm,
+  xlabel={VLM calls per flight}, ylabel={Crash rate},
+  xmin=-1.5, xmax=31, ymin=0, ymax=0.8,
+  grid=major, grid style={gray!20},
+  tick label style={font=\footnotesize}, label style={font=\footnotesize},
+  nodes near coords, point meta=explicit symbolic,
+  every node near coord/.append style={font=\footnotesize\itshape, anchor=west, xshift=3pt},
+]
+\addplot+[only marks, mark=*, mark size=2pt, color=black,
+          error bars/.cd, y dir=both, y explicit]
+  table[x=calls_per_flight, y=crash_rate, meta=policy,
+        y error plus expr=\thisrow{ci_hi}-\thisrow{crash_rate},
+        y error minus expr=\thisrow{crash_rate}-\thisrow{ci_lo}] {\tabcalls};
+\end{axis}
+\end{tikzpicture}
+\caption{Crash rate against VLM calls per flight on the 100 held-out test courses (first probe). Bars: Wilson
+95\% intervals.}
+\label{fig:crash_calls}
+\end{figure}
+
+% ids: test.*.lost, test.*.mission_time_s, test.oracle.landed
+Crash rate alone hides one cost of asking always. Every ``yes'' makes the drone hold and then evade, and
+\pol{always} ends 17 of 100 flights \emph{lost} (no progress towards the goal for 30\,s), against 8 for the gate, 2
+for the oracle and 1 for \pol{never}. Its mean flight time is 49.7\,s, against 35.5\,s for the gate. The oracle
+lands 84 of 100 flights, the most of any policy.
+
+\subsection{Repeatability on validation courses}
+\label{sec:val}
+
+% ids: val.same_seeds, val_raw.*.crashes, val_v4a.*.crashes, val_v4b.*.crashes, val_v5.*.crashes
+Before the test run we compared configurations on 40 validation courses. \Cref{tab:val} shows four runs on the same
+40 courses. The first probe was run twice in the same configuration. \pol{never} crashes on 25 courses in every run,
+as it does not depend on the VLM. The asking policies do not repeat: the gate crashes on 7 and then 10 courses, and
+\pol{always} on 7 and then 3. Read alone, the first run would call the gate and \pol{always} even, and the second
+would favour \pol{always} clearly. The probe itself is deterministic, but its answers change between the two runs.
+At the first question of a flight the depth estimate already differs slightly, which points to small differences in
+the rendered images rather than to the VLM; we have not isolated the cause. The practical conclusion is that a
+single run on 40 courses cannot rank the gate against \pol{always}. Even on the 100 test courses the intervals of
+the two overlap (\cref{tab:test}).
+
+\begin{table}[t]
+\centering
+\caption{Crashes out of 40 on the same 40 validation courses. ``Raw answer'': the 8B's own yes/no. The two
+first-probe runs use the same configuration.}
+\label{tab:val}
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Run & \pol{never} & \pol{gate} & \pol{always} & \pol{oracle} \\
+\midrule
+Raw answer               & 25 & 6  & 13 & 5 \\   % val_raw.*.crashes
+First probe, run 1       & 25 & 7  & 7  & 6 \\   % val_v4a.*.crashes
+First probe, run 2       & 25 & 10 & 3  & 6 \\   % val_v4b.*.crashes
+Retrained probe          & 25 & 6  & 6  & 3 \\   % val_v5.*.crashes
+\bottomrule
+\end{tabular}
+\end{table}
+
+With the raw answer, \pol{always} crashed on 13 of 40 and the gate on 6. The retrained probe gave the gate 6,
+\pol{always} 6 and the oracle 3 crashes, but it was run once, so by the same argument these counts do not rank it
+against the first probe.
+
+\subsection{Why flights still crash}
+\label{sec:causes}
+
+We assign each test crash one cause from the per-flight record, checking the causes in the order below and taking
+the first that applies (\cref{fig:causes}). A crash into unplaced map buildings is \emph{scenery}. Every other
+\pol{never} crash is \emph{never asks}. For the asking policies, \emph{warned far away} means that the last
+``yes'' before the crash came while the hazard was farther away than the bypass reaches, and the distance flown
+from that answer to the crash matches the hazard's distance: the drone was warned, evaded, returned to its line and
+flew into the hazard it was warned about. The remaining causes look at the questions in the last 3\,s before the
+crash: \emph{no question} (none was asked), \emph{said yes, still crashed} (at least one answer was ``yes''),
+\emph{probe said no at the hazard} (all answers were ``no'' and at least one came with a hazard within 8\,m), and
+\emph{asked only before the hazard was in range} (all answers were ``no'' and none came with a hazard within 8\,m).
+Two caveats on the method: we use per-flight records, not frame logs, and the distance flown for \emph{warned far
+away} is estimated from the flight phases at the cruise speed, minus the holds, not measured.
+
+\definecolor{cNever}{HTML}{7F7F7F}
+\definecolor{cFar}{HTML}{E69F00}
+\definecolor{cProbe}{HTML}{D55E00}
+\definecolor{cEarly}{HTML}{0072B2}
+\definecolor{cNoCall}{HTML}{56B4E9}
+\definecolor{cYes}{HTML}{009E73}
+\definecolor{cScen}{HTML}{CC79A7}
+\begin{figure}[t]
+\centering
+\pgfplotstableread[col sep=comma]{figures/crash_causes_test.csv}\tabcauses
+\begin{tikzpicture}
+\begin{axis}[
+  xbar stacked, bar width=9pt,
+  scale only axis, width=0.8\columnwidth, height=2.6cm,
+  xmin=0, xmax=65, xlabel={Crashes (of 100 test courses)},
+  ytick=data, yticklabels from table={\tabcauses}{policy}, y dir=reverse,
+  yticklabel style={font=\footnotesize\itshape}, tick label style={font=\footnotesize},
+  label style={font=\footnotesize},
+  enlarge y limits=0.2,
+  legend style={at={(0.5,-0.32)}, anchor=north, legend columns=1, font=\scriptsize, draw=none},
+  legend cell align=left,
+]
+\addplot[fill=cNever,  draw=none] table[x=never_asks,         y expr=\coordindex] {\tabcauses};
+\addplot[fill=cFar,    draw=none] table[x=far_warning_bypass, y expr=\coordindex] {\tabcauses};
+\addplot[fill=cProbe,  draw=none] table[x=probe_no_at_hazard, y expr=\coordindex] {\tabcauses};
+\addplot[fill=cEarly,  draw=none] table[x=asked_too_early,    y expr=\coordindex] {\tabcauses};
+\addplot[fill=cNoCall, draw=none] table[x=no_call_3s,         y expr=\coordindex] {\tabcauses};
+\addplot[fill=cYes,    draw=none] table[x=yes_still_crashed,  y expr=\coordindex] {\tabcauses};
+\addplot[fill=cScen,   draw=none] table[x=scenery,            y expr=\coordindex] {\tabcauses};
+\legend{Never asks, {Warned far away, bypass ended before the obstacle}, Probe said no at the hazard,
+        Asked only before the hazard was in range, No question in the last 3\,s, {Said yes, still crashed},
+        Scenery}
+\end{axis}
+\end{tikzpicture}
+\caption{One cause per crash on the 100 held-out test courses (first probe), from per-flight records with a 3\,s
+window before the crash. Totals: \pol{never} 61, \pol{gate} 29, \pol{always} 16, \pol{oracle} 14.}
+\label{fig:causes}
+\end{figure}
+
+% ids: test.*.wire_crashes, test.family.*
+\paragraph{Wires dominate} Of the 61 \pol{never} crashes, 44 are into a 1\,cm or 3\,cm wire (22 each); of the 29
+gate crashes, 22 (13 and 9); of the 16 \pol{always} crashes, 14; of the 14 oracle crashes, 9. Glass, the other type
+depth cannot see, causes 8 \pol{never} crashes and 2 gate crashes, and none for \pol{always} or the oracle.
+
+% ids: test.cause.gate.*, test.cause.oracle.*, test.cause.always.*
+\paragraph{The gate's crashes are mostly about timing} Of the gate's 29 crashes, 8 asked only before the hazard was
+in range, 4 asked nothing in the last 3\,s, 6 were warned far away, 6 got a ``no'' from the probe at the hazard, 1
+got a ``yes'' and still crashed, and 4 hit scenery. The oracle, which asks when the depth estimate is wrong, has no
+crash where it asked only before the hazard was in range and none where it was warned far away. Its largest group,
+8 of 14, is the probe saying ``no'' at the hazard, which is also the largest group for \pol{always} (8 of 16).
+
+% ids: test.probe_no_scores, probe_v4.cut
+\paragraph{The probe's ``no'' answers were not close calls} Over all asking policies, 40 ``no'' answers were given
+with a hazard within 8\,m in the 3\,s before a crash. Their probe scores have a median of $-2.09$ and range from
+$-5.33$ to $-0.62$, all below the cut of $-0.42$. A slightly lower cut would therefore change few of them. These
+are real misses of the probe, and the retrained probe is still weakest on wires (\cref{sec:frames}).
+
+% ids: test.yes_beyond_17m, test.cause.{gate,always}.far_warning_bypass
+\paragraph{Many ``yes'' answers are about hazards the bypass cannot clear} Of the 763 ``yes'' answers of the gate
+and \pol{always}, 419 came while the true hazard was farther than 17\,m, the length of the bypass. The evasion then
+ends before the drone reaches the obstacle, which is the \emph{warned far away} cause (6 crashes each for the gate
+and \pol{always}). This is a mismatch between how far the VLM looks and how far the controller acts, not a
+perception error.
+
+% ids: test.gate.yes_at_clear, test.always.yes_at_clear, test.{gate,always,oracle}.yes_at_hazard
+\paragraph{The probe changes what a ``yes'' means} Where the raw answer said ``yes'' to 0.80 of clear calls
+(\cref{sec:frames}), the first probe on the test courses said ``yes'' to 0.08 of clear calls under both the gate
+(68 of 803) and \pol{always} (122 of 1528). It said ``yes'' to 0.69 (57 of 83), 0.60 (77 of 129) and 0.70 (203 of
+289) of hazard calls under the gate, \pol{always} and the oracle. The raw rates come from training courses and the
+probe rates from test courses, so this shows the size of the change, not a paired comparison.
+
+\subsection{Gate labels, with a surrogate VLM}
+\label{sec:surrogate}
+
+% ids: surrogate.setup, surrogate.offline, surrogate.flights
+An earlier ablation asked what the gate should be trained to predict: that the depth estimate is wrong, or that
+asking at this frame would have avoided a crash (the drone crashes when it does not ask, and does not crash when it
+asks at this frame). It used a \emph{surrogate VLM}, a random answerer with recall 0.80 and false-alarm rate 0.14,
+on an older course layout: straight 40\,m courses with one obstacle each, 60 validation courses per policy.
+Offline, the gate trained on the outcome label ranked worth-asking frames with AUROC 0.857 [0.809, 0.900], against
+0.717 [0.651, 0.778] for the gate trained on the depth-error label. In flight with the surrogate VLM the advantage
+did not show: at their 10\% setting the depth-error gate crashed at a rate of 0.08 and the outcome gate at 0.12,
+against 0.07 for asking at random (probability 0.10 per frame, then the cooldown), 0.03 for \pol{always}, 0.48 for \pol{never} and 0.00 for the
+oracle. These surrogate-VLM numbers are not comparable with the test results above.
+
+\subsection{Follow-up on development courses}
+\label{sec:followup}
+
+The causes above point at two changes: a bypass that reaches hazards reported far away, and a lower probe cut. We
+tested both on the same 100 courses used in \cref{sec:test}. Because the changes were chosen after looking at those
+results, these 100 courses are development courses for this follow-up, not a held-out test.
+\todo{results of the bypass-length fix and lower probe cut, 100 development courses}

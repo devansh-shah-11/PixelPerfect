@@ -1,52 +1,70 @@
-% Pixel Perfect: final report, CSCI-GA 2271 Computer Vision, Fall 2026, Agent Track. 4 to 9 pages + appendix.
-% SKELETON, 2026-12-07 (DS). Each section file says what goes in it, who writes it, and which logged run every number
-% must come from. Rules (CLAUDE.md, PLAN_DETAILED.md \S15): no number without a run behind it; surrogate-VLM results
-% labelled "surrogate VLM"; val numbers say "val"; test seeds are run once. Compile in Overleaf (no local LaTeX).
-\documentclass[11pt]{article}
-\usepackage[margin=1in]{geometry}
-\usepackage{amsmath,amssymb}
+% Pixel Perfect: final report, CSCI-GA 2271 Computer Vision, Fall 2026, Agent Track.
+% Outline and rules: report/STRUCTURE.md section 2. Numbers: only from report/NUMBERS.md.
+% Sections: intro, related, method (writer A); results, discussion, conclusion, contributions (writer B).
+\documentclass[conference]{IEEEtran}
+% Times text and math. T1 encoding so that IEEEtran's Times also works under XeLaTeX (tectonic), which has no TU/ptm.
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext}
+\usepackage{amsmath}
+\usepackage{newtxmath}  % after amsmath; amssymb symbols come from newtxmath (loading both clashes)
 \usepackage{booktabs}
+\usepackage{multirow}
 \usepackage{graphicx}
 \usepackage{xcolor}
+\usepackage{tikz}
 \usepackage{pgfplots}
+\usepackage{pgfplotstable}
 \pgfplotsset{compat=1.18}
-\usetikzlibrary{positioning,arrows.meta,calc}
+\usetikzlibrary{positioning,arrows.meta,calc,fit,shapes.geometric}
 \usepackage[hidelinks]{hyperref}
 \usepackage[capitalise]{cleveref}
+\crefname{section}{Sec.}{Secs.}
+\Crefname{section}{Section}{Sections}
+\crefname{figure}{Fig.}{Figs.}
+\crefname{table}{Table}{Tables}
 
-\providecommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
-\newcommand{\dsafe}{d_{\mathrm{safe}}}
-
-\title{Ask Only When It Matters: Latency-Aware Deferral to Vision-Language Models for Safe Drone Flight}
-\author{Pixel Perfect: Devansh Shah, Parva Patel, Sarvesh Bodke \\ NYU, CSCI-GA 2271, Agent Track}
-\date{December 2026}
+\input{macros}
 
 \begin{document}
+
+\title{Ask Only When It Matters: Latency-Aware Deferral to Vision-Language Models for Safe Drone Flight}
+
+\author{\IEEEauthorblockN{Devansh Shah, Parva Patel, Sarvesh Bodke}
+\IEEEauthorblockA{New York University}}
+
 \maketitle
 
 \begin{abstract}
-\todo{5 sentences, written LAST. (1) A fast depth stack misses thin and see-through obstacles; a VLM sees more but
-is too slow to ask every frame, and asking costs distance, not money. (2) We learn a gate that predicts when the fast
-stack is wrong and asks the VLM one yes/no question about the drawn flight path. (3) Setup: Project AirSim, cone
-courses with wires, poles, glass, boxes. (4) Headline: crash rate vs.\ VLM calls per flight against never / always /
-random / threshold / oracle, from the final test run. (5) Findings incl.\ the negative ones: the raw VLM answer is
-near-uninformative in flight, a probe on its hidden state is not; detectors fail.}
+A drone that steers by a fast monocular depth model flies into thin wires and glass that the model does not see,
+while a vision-language model (VLM) that can see them is too slow to consult on every frame, because the drone
+must hold in place while it waits for the answer. We train a small gate that predicts, from the depth estimate and
+the image, when the depth estimate is wrong, and only then ask Qwen3-VL-8B one yes/no question about the flight
+path drawn on the image, reading the answer with a linear probe on a frozen hidden layer. We evaluate in Project
+AirSim on generated city courses with wires, poles, glass panes and boxes, and charge every question a 1\,s hold.
+On 100 held-out test courses flown once, the gate cuts crashes from 61 (never asking) to 29 at 13.5 VLM calls per
+flight; asking always reaches 16 crashes at 24.8 calls, so paired over the same courses the gate still crashes more
+than always ($+0.13$ [0.02, 0.23]), while an oracle that asks exactly when the depth estimate is wrong reaches 14
+crashes at 2.9 calls. The VLM's own yes/no answer was close to uninformative in flight (``yes'' on 0.80 of calls
+with nothing within 30\,m and 0.82 with a hazard within 8\,m), and open-vocabulary detectors failed as a substitute,
+while the probe on the same forward pass separated hazards from clear frames. The gap between the gate and the
+oracle, which reads the same VLM, is a gap in when to ask, not in what the VLM can see.
 \end{abstract}
+
+\begin{IEEEkeywords}
+drone navigation, monocular depth, vision-language models, selective querying, linear probing, simulation
+\end{IEEEkeywords}
 
 \input{sections/intro}
 \input{sections/related}
-\input{sections/setup}
-\input{sections/gate}       % existing draft (2026-11-24). Its "Results" section moves into sections/experiments.
-\input{sections/judge}
-\input{sections/experiments}
+\input{sections/method}
+\input{sections/results}
 \input{sections/discussion}
+\input{sections/conclusion}
 \input{sections/contributions}
 
-% Uncomment with the first \cite (BibTeX errors on an empty refs.bib).
-% \bibliographystyle{plain}
-% \bibliography{refs}
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
 
-\appendix
-\input{sections/agent_log}
+% Agent Log appendix: written later, separately.
 
 \end{document}

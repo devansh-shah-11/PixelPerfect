@@ -1,0 +1,5 @@
+policy,never_asks,far_warning_bypass,probe_no_at_hazard,asked_too_early,no_call_3s,yes_still_crashed,scenery,total
+never,58,0,0,0,0,0,3,61
+gate,0,6,6,8,4,1,4,29
+always,0,6,8,2,0,0,0,16
+oracle,0,0,8,0,3,2,1,14
