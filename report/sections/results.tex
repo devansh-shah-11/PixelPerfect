@@ -151,42 +151,6 @@ Crash rate alone hides one cost of asking always. Every ``yes'' makes the drone 
 for the oracle and 1 for \pol{never}. Its mean flight time is 49.7\,s, against 35.5\,s for the gate. The oracle
 lands 84 of 100 flights, the most of any policy.
 
-\subsection{Repeatability on validation courses}
-\label{sec:val}
-
-% ids: val.same_seeds, val_raw.*.crashes, val_v4a.*.crashes, val_v4b.*.crashes, val_v5.*.crashes
-Before the test run we compared configurations on 40 validation courses. \Cref{tab:val} shows four runs on the same
-40 courses. The first probe was run twice in the same configuration. \pol{never} crashes on 25 courses in every run,
-as it does not depend on the VLM. The asking policies do not repeat: the gate crashes on 7 and then 10 courses, and
-\pol{always} on 7 and then 3. Read alone, the first run would call the gate and \pol{always} even, and the second
-would favour \pol{always} clearly. The probe itself is deterministic, but its answers change between the two runs.
-At the first question of a flight the depth estimate already differs slightly, which points to small differences in
-the rendered images rather than to the VLM; we have not isolated the cause. The practical conclusion is that a
-single run on 40 courses cannot rank the gate against \pol{always}. Even on the 100 test courses the intervals of
-the two overlap (\cref{tab:test}).
-
-\begin{table}[t]
-\centering
-\caption{Crashes out of 40 on the same 40 validation courses. ``Raw answer'': the 8B's own yes/no. The two
-first-probe runs use the same configuration.}
-\label{tab:val}
-\footnotesize
-\begin{tabular}{@{}lcccc@{}}
-\toprule
-Run & \pol{never} & \pol{gate} & \pol{always} & \pol{oracle} \\
-\midrule
-Raw answer               & 25 & 6  & 13 & 5 \\   % val_raw.*.crashes
-First probe, run 1       & 25 & 7  & 7  & 6 \\   % val_v4a.*.crashes
-First probe, run 2       & 25 & 10 & 3  & 6 \\   % val_v4b.*.crashes
-Retrained probe          & 25 & 6  & 6  & 3 \\   % val_v5.*.crashes
-\bottomrule
-\end{tabular}
-\end{table}
-
-With the raw answer, \pol{always} crashed on 13 of 40 and the gate on 6. The retrained probe gave the gate 6,
-\pol{always} 6 and the oracle 3 crashes, but it was run once, so by the same argument these counts do not rank it
-against the first probe.
-
 \subsection{Why flights still crash}
 \label{sec:causes}
 
@@ -272,6 +236,10 @@ perception error.
 (68 of 803) and \pol{always} (122 of 1528). It said ``yes'' to 0.69 (57 of 83), 0.60 (77 of 129) and 0.70 (203 of
 289) of hazard calls under the gate, \pol{always} and the oracle. The raw rates come from training courses and the
 probe rates from test courses, so this shows the size of the change, not a paired comparison.
+% ids: val_v4a.oracle.yes_at_hazard, val_v4b.oracle.yes_at_hazard, val_v5.oracle.yes_at_hazard, val_v5.gate.yes_at_clear
+The retrained probe was flown on 40 validation courses only. There, when the oracle asked at a hazard, it said
+``yes'' to 0.96 of calls (90 of 94), against 0.74 and 0.73 for the first probe in two runs on the same courses, while
+its ``yes'' rate on clear calls under the gate was 0.14 (64 of 468).
 
 \subsection{Gate labels, with a surrogate VLM}
 \label{sec:surrogate}

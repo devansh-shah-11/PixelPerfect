@@ -85,7 +85,6 @@ def far_warning(r: dict) -> bool:
 
 
 def sweep_summary(tag: str, rs: list[dict], src: str, desc: str) -> None:
-    n_by = Counter(r["policy"] for r in rs)
     for p in POL:
         f = [r for r in rs if r["policy"] == p]
         if not f:
