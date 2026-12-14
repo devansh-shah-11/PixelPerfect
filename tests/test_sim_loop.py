@@ -775,6 +775,20 @@ def test_evasion_climbs_in_place_until_two_clear_answers_then_bypasses_at_height
     assert c.act(clear, pos(x=5.0, alt=3.2)) == Action.CONTINUE and c.phase == "bypass"  # holds the height: no descent in front of it
 
 
+@pytest.mark.parametrize("x0, bypass_m, expect", [(0.0, 30.0, 30.0), (30.0, 30.0, 18.0), (46.0, 30.0, 2.0), (45.0, 15.0, 3.0)])
+def test_bypass_leg_after_a_climb_stops_at_the_goal(x0, bypass_m, expect):
+    """The leg is evade_bypass_m long, but ends at the goal (goal distance along the heading minus past_margin_m)."""
+    clear = banded(40.0, left=40.0, right=40.0, up=90.0)
+    c = RuleController(avoid_mode="choose", evade_bypass_m=bypass_m)
+    c.set_mission((50.0, 0.0), cruise_alt=2.0, land_alt=1.0)
+    c.alert(pos(x=x0))
+    c.act(clear, pos(x=x0, alt=2.0))
+    c.clear()
+    c.clear()
+    c.act(clear, pos(x=x0, alt=3.0))
+    assert c.bypass_from is not None and c.bypass_from[3] == pytest.approx(expect)
+
+
 def test_evasion_turns_to_a_committed_side_only_when_the_climb_limit_is_reached():
     clear = banded(40.0, left=40.0, right=40.0, up=90.0)
     c = RuleController(avoid_mode="choose", evade_climb_max_m=3.0, evade_yaw_steps=5)

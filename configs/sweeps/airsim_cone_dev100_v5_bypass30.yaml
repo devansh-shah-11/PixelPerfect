@@ -1,0 +1,32 @@
+# DEV sweep on the RE-DESIGNATED test block 101500-101599 (DS 2026-12-14; needs a Decision-log row amending D14, DS adds it).
+# Those seeds were flown once as the v4 test (job 69795) and their crashes were then analysed, which led to this change, so
+# they are no longer a clean test set; from now on they are a 100-seed dev set. The final test uses a fresh block (skip >= 100).
+# Courses: the frozen configs/scenario.yaml (c83eafecf616), split "test" so the courses equal job 69795 seed for seed.
+# Changes vs job 69795: (1) judge = v5 probe (results/vlm_probe/qwen8b_r12_bal, layer -18); (2) controller evade_bypass_m
+# 30 instead of 15: after a "yes" the drone climbs, flies the bypass leg and descends in place, but the probe gives no
+# distance and its "yes" covers up to d_clear = 30 m, so with 15 + 2 m the drone came down 0 to 3 m in front of the wire it
+# was warned about (test gate 6/29, always 6/16; v5 val gate 3/6; AGENT_LOG 2026-12-14); the leg also stops at the goal
+# (control/rules.py _bypass_length, code change, same commit); (3) loop lost_s 60 (was 30) and t_max 180 (was 120): the longer
+# bypass and climbs take more time, so a flight is declared lost or timed out later (DS 2026-12-14). Outcome counts are
+# therefore NOT comparable row for row with job 69795 for "lost" / "timeout". never is unaffected by (1) and (2) but not by
+# (3) (1 lost flight in 69795); it is not flown here, its rows come from job 69795.
+# Companion run, submitted as a separate job in parallel: configs/sweeps/airsim_cone_dev100_v5_bypass30_cut25.yaml (gate_mlp, lower probe cut).
+#   sbatch --time=09:00:00 --export=ALL,PA_ENV=/scratch/dns5508/envs/pa,HF_HOME=/scratch/$USER/hf,CMD="python -m eval.sweep --config configs/sweeps/airsim_cone_dev100_v5_bypass30.yaml" hpc/airsim_job.sbatch
+backend: airsim
+backend_kw: {configs: "${PP_SIM_CONFIGS}", scene_file: scene_cap_400.jsonc}   # start poses: from configs/scenario.yaml
+stack: da2
+judge: probe
+judge_kw: {probe: results/vlm_probe/qwen8b_r12_bal/probe.json}   # v5: frozen 8B + probe head, layer -18, cut at train FPR 0.15
+delay_s: 1.0
+split: test
+final_test_run: true   # the sweep's test guard; here it means "re-designated dev block", see the header (not a final test)
+seeds: {file: configs/seeds.yaml, skip: 0, n: 100}
+scenario: {file: configs/scenario.yaml}
+controller: {avoid_mode: choose, evade_bypass_m: 30.0}   # was 15 (default); = probe d_clear
+loop: {t_max: 180.0, lost_s: 60.0, vlm_response: sidestep}   # were 120 / 30 (default)
+policies:
+  - {name: oracle, policy: oracle, cooldown_s: 1.0}
+  - {name: gate_mlp, policy: gate, model_path: results/gate/gate_mlp_depth+temporal+image.pkl, tau: 0.256, cooldown_s: 1.0}
+  - {name: always, policy: always, cooldown_s: 1.0}
+out: results/sweeps/cone_dev100_v5_bypass30
+flight_logs: true

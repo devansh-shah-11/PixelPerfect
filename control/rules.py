@@ -259,10 +259,19 @@ class RuleController:
         self.evading = False
         if bypass:  # the climb cleared it: the bypass leg flies on past the object at that height
             self.climbed = self.evade_start_alt + 0.2 < -state.position[2]
-            self.bypass_from = (state.position[0], state.position[1], state.yaw, self.evade_bypass_m) if self.goal is not None else None
+            self.bypass_from = (state.position[0], state.position[1], state.yaw, self._bypass_length(state)) if self.goal is not None else None
             self.bypass_over = self.climbed  # after going over, the bypass keeps the height until it is past
         else:  # gave up, sidestepped or hit the fence: back to goal seeking, and no new evasion for a while
             self.evade_cooldown_from = (state.position[0], state.position[1])
+
+    def _bypass_length(self, state: DroneState) -> float:
+        """Length of the bypass leg after a climb: ``evade_bypass_m``, but never past the goal. The leg ends when the drone is
+        ``length + past_margin_m`` ahead along its heading, so the cap is the goal's distance along the heading minus the margin
+        (the course generator keeps the last ``land_clear_m`` before the goal free, so a hazard is behind that point)."""
+        if self.goal is None:
+            return self.evade_bypass_m
+        ahead = (self.goal[0] - state.position[0]) * math.cos(state.yaw) + (self.goal[1] - state.position[1]) * math.sin(state.yaw)
+        return min(self.evade_bypass_m, max(0.0, ahead - self.past_margin_m))
 
     def _evade_step(self, state: DroneState) -> Action | None:
         """Next action of the evasion, or None when it has just ended (the bypass leg or the normal flight then goes on)."""

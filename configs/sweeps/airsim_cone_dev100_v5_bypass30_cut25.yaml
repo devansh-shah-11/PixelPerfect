@@ -1,0 +1,22 @@
+# COMPANION of configs/sweeps/airsim_cone_dev100_v5_bypass30.yaml (read its header: re-designated dev block 101500-101599,
+# bypass 30 m capped at the goal, lost_s 60, t_max 180). ONE change: the v5 probe's cut is -3.23 instead of -2.02. Cut chosen
+# on the 180 TRAIN seeds' out-of-fold scores (layer -18, same folds as vlm.probe): FPR 0.15 -> 0.25, depth-missed placed
+# recall 0.92 -> 0.96, wires 25/40 -> 31/40 (AGENT_LOG 2026-12-14). gate_mlp only: compare with gate_mlp in the main run.
+# The judge label in results.jsonl does not show the cut; this output directory does.
+#   sbatch --time=04:00:00 --export=ALL,PA_ENV=/scratch/dns5508/envs/pa,HF_HOME=/scratch/$USER/hf,CMD="python -m eval.sweep --config configs/sweeps/airsim_cone_dev100_v5_bypass30_cut25.yaml" hpc/airsim_job.sbatch
+backend: airsim
+backend_kw: {configs: "${PP_SIM_CONFIGS}", scene_file: scene_cap_400.jsonc}   # start poses: from configs/scenario.yaml
+stack: da2
+judge: probe
+judge_kw: {probe: results/vlm_probe/qwen8b_r12_bal/probe.json, tau: -3.23}   # v5 head, cut lowered from -2.02 (train FPR 0.15) to -3.23 (train FPR 0.25)
+delay_s: 1.0
+split: test
+final_test_run: true   # the sweep's test guard; here it means "re-designated dev block", see the header (not a final test)
+seeds: {file: configs/seeds.yaml, skip: 0, n: 100}
+scenario: {file: configs/scenario.yaml}
+controller: {avoid_mode: choose, evade_bypass_m: 30.0}   # was 15 (default); = probe d_clear
+loop: {t_max: 180.0, lost_s: 60.0, vlm_response: sidestep}   # were 120 / 30 (default)
+policies:
+  - {name: gate_mlp, policy: gate, model_path: results/gate/gate_mlp_depth+temporal+image.pkl, tau: 0.256, cooldown_s: 1.0}
+out: results/sweeps/cone_dev100_v5_bypass30_cut25
+flight_logs: true
