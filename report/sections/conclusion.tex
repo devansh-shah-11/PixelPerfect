@@ -1,16 +1,16 @@
-% VI Conclusion (writer B). ids: test.never.crashes, test.gate.crashes, test.gate.calls_per_flight,
-% test.paired.gate_vs_always, test.paired.oracle_vs_gate, probe_v4.depth_missed
+% VI Conclusion (writer B). ids: test2.never.crashes, test2.gate.crashes, test2.gate.calls_per_flight,
+% test2.always.*, test2.paired.gate_vs_always, test2.oracle.*, probe_v4.depth_missed
 \section{Conclusion}
 \label{sec:conclusion}
 
 A fast depth model misses thin and transparent obstacles, and a VLM asked one question about the flight path can
-catch many of them, but only if it is asked at the right moment and its answer can be acted on. On 100 held-out
-test courses a learned gate cut crashes from 61 to 29 at 13.5 questions per flight, yet it still crashed more than
-asking always and more than an oracle that asks far less. The remaining gap is mostly about when to ask and how far
-ahead the warning reaches, not about what the slow system can see. A frozen VLM's own yes/no answer was nearly
-useless in flight, while a linear probe on its hidden state was not.
+catch many of them, if it is asked at the right moment and its answer can be acted on. On 100 fresh held-out test
+courses a learned gate cut crashes from 63 to 9 and matched asking at every opportunity (10 crashes) with 17.1
+instead of 28.6 questions per flight. An oracle reached 5 crashes at 2.6 questions, so better timing can still pay.
+A frozen VLM's own yes/no answer was nearly useless in flight, while a linear probe on its hidden state was not, and
+simple controller rules found on development courses mattered as much as the perception.
 
 \subsection*{Future work}
-First, train the gate on whether asking would have changed the outcome of the flight, using paired rollouts in the
-simulator, instead of on whether the depth estimate is wrong. Second, ask the slow system for an answer with a
-range, so that the controller can size its evasion to the hazard instead of using a fixed bypass.
+First, train the gate on flight frames and on whether asking would have changed the outcome of the flight, using
+paired rollouts in the simulator, instead of on depth error in a frame bank. Second, ask the slow system for an
+answer with a range, so that the controller can size its evasion to the hazard, and look before descending.

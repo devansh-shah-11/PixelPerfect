@@ -2,22 +2,25 @@
 \section{Discussion}
 \label{sec:discussion}
 
-% ids: test.paired.oracle_vs_gate, test.paired.oracle_vs_always, test.cause.gate.*, test.yes_beyond_17m
-\paragraph{When the gate asks matters as much as what the probe answers} The oracle and \pol{always} use the same
-probe and cannot be told apart in crash rate, but the oracle asks 2.9 times per flight and \pol{always} 24.8. The gate sits
-between them in calls and crashes more than both. The crash causes say why: of the gate's 29 crashes, 8 came after
-it asked only before the hazard was in range and 4 with no question in the last 3\,s, while only 6 came from a
-``no'' of the probe at the hazard. The gate was trained to predict where the depth estimate is wrong on frames of
-straight runs, not to predict where a question would change the outcome of a flight on the test courses. A further
-6 crashes for each of the gate and \pol{always} were warnings the controller could not use: 419 of 763 ``yes''
-answers referred to hazards beyond the 17\,m bypass. Closing the gap to the oracle therefore needs both a better
-time to ask and a controller that acts on how far away the hazard is, not only a better slow system.
+% ids: test2.paired.gate_vs_always, test2.paired.oracle_vs_gate, test2.fail.oracle_vs_gate, test2.mech.gate.*,
+%      test2.gate_flight_auroc, gate.val_auroc
+\paragraph{The gate keeps the safety of asking always at a lower cost} On the final test the gate and \pol{always}
+crash on 9 and 10 courses and cannot be told apart, while the gate asks 17.1 times per flight instead of 28.6 and
+finishes its flights in 45.0\,s instead of 56.8\,s. Every question is a hold, so this is the saving the gate is for.
+The oracle shows that more is possible: 5 crashes at 2.6 calls, and 7 failed flights against the gate's 15 when lost
+flights are counted ($p = 0.057$). Two observations point to where the remaining gap lies. Of the gate's 9 crashes,
+4 were wires on the path with no question asked, the part a better gate could fix; the other 5 entered the path
+during a descent or were called clear by the probe, which no choice of timing fixes. And on its own flights the
+gate's score ranks depth errors at AUROC 0.455, far below the 0.829 it reached on the frame bank of straight runs
+it was trained on, so its frame-level skill did not transfer to the flight courses.
 
-% ids: probe_v4.depth_missed, probe_v5.depth_missed, data1.always.*, test.gate.yes_at_clear
+% ids: probe_v4.depth_missed, probe_v5.depth_missed, data1.always.*, test2.gate.yes_at_clear, test2.yes_at_clear_low
 \paragraph{What the VLM knows and what it says} The 8B's yes/no answer in flight is close to a constant ``yes'',
 and on frames depth missed its score ranks hazards worse than camera height alone. A linear head on the hidden state
-of the same forward pass ranks them well (AUROC 0.913, and 0.964 after retraining) and says ``yes'' to 0.08 of clear
-calls on the test courses. The information is in the model; the answer does not use it for these views. We did not
+of the same forward pass ranks them well (AUROC 0.913, and 0.964 after retraining) and, in the final test, says
+``yes'' to 0.12 of the gate's clear calls. The information is in the model; the answer does not use it for these
+views. The probe's false alarms are concentrated at cruise height (0.39 of clear calls below 3.5\,m), where the
+ground and buildings fill the corridor. We did not
 test why. Our reading is that most in-flight questions come from views unlike curated images: low, mid-evasion,
 with ground and buildings in the corridor. The practical consequence is that a frozen VLM can serve as the slow
 system if a small head, trained on frames from the deployment loop, replaces its answer. A benchmark on curated
@@ -43,8 +46,11 @@ simpler question of when depth is wrong.
   is not an on-board model; the 2B, which is closer to one, found only 0.48 of depth's misses.
 \item \textbf{Small counts and run-to-run variance.} Each test policy was flown on 100 courses once, and two
   identical validation runs gave the gate 7 and 10 crashes of 40. Differences of a few flights are within this noise.
-\item \textbf{Test courses reused.} After the test run we used the same 100 courses to choose the follow-up changes
-  (\cref{sec:followup}); they are no longer held out for anything that follows.
+\item \textbf{Two test blocks.} After the first test we used its 100 courses to choose the controller changes
+  (\cref{sec:followup}); only the second, fresh block is held out for the final system.
 \item \textbf{Gate data.} The gate was trained on an earlier frame bank of straight runs past one obstacle, not on
-  frames from the test course layout, and its label is depth error, not the flight outcome.
+  flight frames, and its label is depth error, not the flight outcome.
+\item \textbf{Controller.} Crashes during descents are out of reach of any forward-looking trigger, and the
+  remaining lost flights turn back and forth near the goal between avoiding and approaching it.
+\item \textbf{Baselines.} A hand-tuned threshold on the depth estimate was not flown on the final test.
 \end{enumerate}

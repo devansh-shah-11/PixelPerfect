@@ -1,6 +1,6 @@
 % Method (writer A). Replaces the old setup/gate/judge drafts. Numbers: setup.*, latency.depth, bench.VLM 8B (latency),
 % bench.family_recall (depth only), gate.data, probe_v4.cut, probe_v4.depth_missed (course count, layer),
-% probe_v5.data (course count, layer), test.yes_beyond_17m (bypass length), test.n_seeds, val_v4a.n_seeds.
+% probe_v5.data (course count, layer), probe_v5.cut, setup.loop, setup.loop_final, test.n_seeds, test2.n_seeds, val_v4a.n_seeds.
 \section{Method}
 \label{sec:method}
 
@@ -70,11 +70,13 @@ probability 35\% and beside it otherwise, and none within 8\,m of the goal. Crui
 The placed obstacles are a 10\,cm pole, wires of 3\,cm and 1\,cm, grey and black 1\,m boxes, a featureless white
 wall, a glass pane at 20\% opacity and a 20\,cm red ball. Wires and the pole lie horizontally across the path at
 about camera height. Seeds come from three frozen, disjoint lists: 1000 training, 500 validation and 500 test
-courses. Everything that is trained uses training courses only; settings were chosen on validation courses; the
-100 test courses reported in \cref{sec:test} were flown once.
+courses. Everything that is trained uses training courses only; settings were chosen on validation courses. Two
+disjoint blocks of 100 test courses were each flown once: a first block with the first probe, whose courses we then
+reused as development courses (\cref{sec:followup}), and a fresh block for the final system (\cref{sec:test}).
 
-A flight ends when the drone lands at the goal, crashes, is \emph{lost} (no progress towards the goal for 30\,s),
-or reaches the 120\,s limit. Collisions are detected from the simulator's ground-truth geometry.
+A flight ends when the drone lands at the goal, crashes, is \emph{lost} (no progress towards the goal for 60\,s),
+or reaches the 180\,s limit (30\,s and 120\,s in the first test block). Collisions are detected from the
+simulator's ground-truth geometry.
 
 \subsection{Fast stack and controller}
 \label{sec:controller}
@@ -98,15 +100,22 @@ A VLM ``yes'' while $\dhat$ reads clear is the case depth cannot see, so depth c
 controller then \emph{evades}: it climbs in place and asks again. Climbing needs no forward motion, so it is safe
 even when the obstacle is close, and the horizontal wires and pole are cleared by a small climb. Two ``clear''
 answers in a row end the climb (a policy that does not ask again ends it by a time limit); the drone then flies a
-fixed bypass leg of 17\,m at the new height, turns back towards the goal and descends to cruise height. If the climb
-reaches its height limit and the answers are still ``yes'', the obstacle is taken to be tall and the drone makes a
-bounded sidestep instead.
+bypass leg of 30\,m at the new height (17\,m in the first test block), cut short where the goal is nearer, turns
+back towards the goal and descends to cruise height. If the climb reaches its height limit and the answers are
+still ``yes'', the obstacle is taken to be tall and the drone makes a bounded sidestep instead.
+
+Three further rules, found on the development courses (\cref{sec:followup}), are part of the final system. When
+the bypass after a climb was cut short by the goal, the drone keeps its height and flies to the goal instead of
+descending in front of what it climbed over. At the edge of the mission area the climb of an evasion goes on and
+only the sideways part stops. When a descent back to cruise height ends, the drone asks the VLM once before flying
+on, because the forward camera sees what lies at cruise height only once it is there; this question is asked by
+every policy that asks at all.
 
 \subsection{The cost of asking}
 \label{sec:cost}
 Every question pauses the flight: the drone holds in place and we charge $d = 1$\,s of simulated time before the
 answer arrives. After a call no new call is allowed for a cooldown of 1\,s. The cost of asking is therefore time,
-and through the 120\,s limit and the lost rule, the risk of not finishing. On an A100 the 8B model answers in a
+and through the time limit and the lost rule, the risk of not finishing. On an A100 the 8B model answers in a
 median of 91\,ms, so the 1\,s hold does not stand for our hardware. It stands for a model running on the drone's
 own computer or on a shared server, and we fix it rather than measure it so that results do not depend on our GPU.
 
@@ -129,8 +138,8 @@ response, contrast and brightness). The model is a small multilayer perceptron o
 
 We train the gate on a bank of saved frames from straight flights past a single placed obstacle, split by flight:
 9023 training frames (1489 positive) and 1830 validation frames (281 positive, from 19 flights). Its offline quality
-is reported in \cref{sec:frames}. In flight, the gate asks when its score exceeds a cut set on training frames at a
-fixed false-alarm rate \todo{number: gate cut and its train-frame false-alarm rate}, subject to the 1\,s cooldown.
+is reported in \cref{sec:frames}. In flight, the gate asks when its score exceeds a
+fixed cut of 0.256 on its output, subject to the 1\,s cooldown.
 
 \subsection{The slow system: one question about the drawn path}
 \label{sec:vlm}
@@ -170,9 +179,9 @@ cruise height the corridor always meets the ground within 30\,m, so almost no lo
 height alone would separate the classes; we therefore also report height alone as a baseline that the probe must
 beat (\cref{sec:frames}). Model selection uses cross-validation grouped by course, never by frame. The probe answers
 ``yes'' when its score exceeds the cut that gives a false-alarm rate of 0.15 on out-of-fold training scores. The
-first probe, used on the test courses, was trained on frames from 60 training courses and reads layer $-9$ (counted
-from the output), with a cut of $-0.42$. A retrained probe uses frames from 180 training courses and reads layer
-$-18$; it was not flown on the test courses.
+first probe, flown on the first test block, was trained on frames from 60 training courses and reads layer $-9$
+(counted from the output), with a cut of $-0.42$. The retrained probe, flown on the development courses and the
+final test, uses frames from 180 training courses and reads layer $-18$, with a cut of $-2.02$.
 
 \subsection{Policies and metrics}
 \label{sec:policies}
@@ -185,4 +194,5 @@ VLM's answer through the probe, so it is a bound on the timing of questions, not
 Each policy flies the same courses. We report per policy the crash rate with a Wilson 95\% interval, the share of
 flights that landed, crashed or were lost, the mean number of VLM calls per flight and the mean flight time. Because
 the policies fly the same courses, we compare two policies by the paired difference in crash rate with a 95\%
-bootstrap interval over courses, and by an exact McNemar test on the courses where exactly one of the two crashed.
+bootstrap interval over courses, and by an exact McNemar test on the courses where exactly one of the two crashed;
+where lost flights matter we repeat the test counting crashed and lost flights together as failures.

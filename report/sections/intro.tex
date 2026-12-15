@@ -1,4 +1,4 @@
-% Introduction (writer A). Numbers: test.*, true_depth_reference, test.never.wire_crashes, test.paired.gate_vs_always.
+% Introduction (writer A). Numbers: test2.*, true_depth_reference, test2.never.wire_crashes, test2.paired.gate_vs_always.
 \section{Introduction}
 \label{sec:intro}
 
@@ -6,8 +6,8 @@ A small drone that flies between buildings has to decide several times a second 
 perception that can keep up with that rate is a monocular depth model such as Depth Anything V2-Small \todo{cite},
 which takes 14.8\,ms per frame on our GPU. It handles walls and buildings, but it does not see the obstacles that
 end flights at low altitude: 1\,cm and 3\,cm wires, thin poles, and glass. In our simulated courses the
-same rule controller crashes on 1 of 100 validation courses when it is given the simulator's true depth, and on 61
-of 100 held-out test courses when it is given the estimated depth; 44 of those 61 crashes are wires. The failures
+same rule controller crashes on 1 of 100 validation courses when it is given the simulator's true depth, and on 63
+of 100 held-out test courses when it is given the estimated depth; 48 of those 63 crashes are wires. The failures
 come from perception, not from control.
 
 A vision-language model (VLM) looks at the same image and often does notice the wire or the pane of glass. It is
@@ -30,11 +30,13 @@ forward pass. Our contributions are:
   hold in simulated time, and four asking policies (never, always, a learned gate, and an oracle that asks exactly
   when depth is wrong) fly the same held-out courses and are compared pairwise (\cref{sec:method}).
 \item A learned gate that predicts errors of the depth estimate from depth, temporal and image features. On 100
-  held-out test courses it cuts crashes from 61 to 29 at 13.5 VLM calls per flight, but it still crashes more than
-  asking always (16 crashes at 24.8 calls), and the oracle reaches 14 crashes at 2.9 calls (\cref{sec:test}).
-\item A study of the slow system: the VLM's raw answer is near-uninformative in flight while a linear probe on its
-  frozen hidden state is not, open-vocabulary detectors do not replace it, and a breakdown of why the remaining
-  flights still crash (\cref{sec:frames,sec:causes}).
+  fresh held-out test courses it cuts crashes from 63 to 9 at 17.1 VLM calls per flight, the same crash rate as
+  asking always (10 crashes at 28.6 calls) with 11.5 fewer calls per flight; the oracle reaches 5 crashes at 2.6
+  calls (\cref{sec:test}).
+\item A study of the slow system and the loop: the VLM's raw answer is near-uninformative in flight while a linear
+  probe on its frozen hidden state is not, open-vocabulary detectors do not replace it, three controller changes
+  found on development courses, and a breakdown of why the remaining flights still crash
+  (\cref{sec:frames,sec:causes,sec:followup}).
 \end{enumerate}
 The oracle uses the same VLM and the same probe as the gate, so the gap between them is a gap in timing. Everything
 is in simulation, on one city map, and we make no claim about real flight.

@@ -1,5 +1,5 @@
 % IV Results (writer B). Every number is copied from report/NUMBERS.md; the ids are listed in comments above each
-% paragraph. Figures read report/figures/crash_vs_calls_test.csv and crash_causes_test.csv (report/build_numbers.py).
+% paragraph. Figures read report/figures/crash_vs_calls_test2.csv and crash_causes_test2.csv (report/build_numbers.py).
 \section{Results}
 \label{sec:results}
 
@@ -87,23 +87,27 @@ uncertainty signal, reaches 0.425 [0.312, 0.544], below chance, and a gradient-b
 \subsection{Held-out test courses}
 \label{sec:test}
 
-% ids: test.{never,gate,always,oracle}.{crashes,calls_per_flight}, test.paired.gate_vs_never,
-%      test.paired.gate_vs_always, test.paired.oracle_vs_gate, test.paired.oracle_vs_always
-\Cref{tab:test} and \cref{fig:crash_calls} give the main result: 100 held-out test courses, each flown once by
-each policy, with the first probe as the slow system. Without asking, the drone crashes on 61 of 100 courses. The
-gate cuts this to 29 at 13.5 questions per flight. Asking always reaches 16 at 24.8 questions, and the oracle 14 at
-2.9. All policies fly the same courses, so we compare them flight by flight. The crash rate of the gate minus that
-of \pol{never} is $-0.32$ (95\% CI $-0.43$ to $-0.22$): on 35 courses only \pol{never} crashed, on 3 only the gate
-did, and McNemar's test gives $p < 0.001$. The gate still crashes more often than \pol{always}: the difference is
-$+0.13$ (CI 0.02 to 0.23), with 22 courses where only the gate crashed against 9 where only \pol{always} did
-($p = 0.029$); its calls per flight differ from those of \pol{always} by $-11.28$ (CI $-13.7$ to $-8.93$). The oracle minus the gate is $-0.15$ (CI $-0.25$ to $-0.05$, $p = 0.008$). The oracle and \pol{always}
-cannot be told apart ($-0.02$, CI $-0.12$ to 0.08, $p = 0.839$), although the oracle asks 2.9 times per flight and
-\pol{always} 24.8.
+% ids: test2.{never,gate,always,oracle}.{crashes,crash_rate,landed,lost,calls_per_flight,mission_time_s},
+%      test2.paired.gate_vs_never, test2.paired.gate_vs_always, test2.paired.oracle_vs_gate,
+%      test2.paired.oracle_vs_always, test2.fail.oracle_vs_gate
+\Cref{tab:test} and \cref{fig:crash_calls} give the main result: 100 fresh held-out test courses, each flown once
+by each policy, with the retrained probe as the slow system and the controller of \cref{sec:controller}. Without
+asking, the drone crashes on 63 of 100 courses. The gate cuts this to 9 at 17.1 questions per flight. Asking always
+reaches 10 at 28.6 questions, and the oracle 5 at 2.6. All policies fly the same courses, so we compare them flight
+by flight. The crash rate of the gate minus that of \pol{never} is $-0.54$ (95\% CI $-0.64$ to $-0.44$): on 55
+courses only \pol{never} crashed, on 1 only the gate did ($p < 0.001$). The gate and \pol{always} crash equally
+often: the difference is $-0.01$ (CI $-0.09$ to 0.07), with 8 courses where only the gate crashed and 9 where only
+\pol{always} did ($p = 1.0$). The gate gets there with 11.5 fewer calls per flight (CI $-13.4$ to $-9.5$) and a
+mean flight of 45.0\,s against 56.8\,s. The oracle minus the gate is $-0.04$ (CI $-0.10$ to 0.02, $p = 0.344$);
+counting lost flights as failures too, the oracle fails on 7 courses and the gate on 15 ($p = 0.057$). The oracle
+and \pol{always} cannot be told apart ($-0.05$, CI $-0.13$ to 0.02, $p = 0.302$), although the oracle asks 2.6
+times per flight and \pol{always} 28.6.
 
 \begin{table}[t]
 \centering
-\caption{Held-out test, 100 courses, each flown once per policy, first probe as the slow system. Crash rate with
-Wilson 95\% interval; outcomes of all 100 flights (none timed out); mean VLM calls and flight time per flight.}
+\caption{Final held-out test, 100 fresh courses, each flown once per policy, retrained probe as the slow system.
+Crash rate with Wilson 95\% interval; outcomes of all 100 flights (none timed out); mean VLM calls and flight time
+per flight.}
 \label{tab:test}
 \footnotesize
 \setlength{\tabcolsep}{3pt}
@@ -112,22 +116,22 @@ Wilson 95\% interval; outcomes of all 100 flights (none timed out); mean VLM cal
 \toprule
 Policy & Crash rate [95\% CI] & Landed & Crashed & Lost & Calls/fl. & Time (s) \\
 \midrule
-\pol{never}  & 0.61 [0.51, 0.70] & 38 & 61 & 1  & 0.0  & 8.7  \\  % test.never.*
-\pol{gate}   & 0.29 [0.21, 0.39] & 63 & 29 & 8  & 13.5 & 35.5 \\  % test.gate.*
-\pol{always} & 0.16 [0.10, 0.24] & 67 & 16 & 17 & 24.8 & 49.7 \\  % test.always.*
-\pol{oracle} & 0.14 [0.09, 0.22] & 84 & 14 & 2  & 2.9  & 22.8 \\  % test.oracle.*
+\pol{never}  & 0.63 [0.53, 0.72] & 37 & 63 & 0 & 0.0  & 8.1  \\  % test2.never.*
+\pol{gate}   & 0.09 [0.05, 0.16] & 85 & 9  & 6 & 17.1 & 45.0 \\  % test2.gate.*
+\pol{always} & 0.10 [0.06, 0.17] & 87 & 10 & 3 & 28.6 & 56.8 \\  % test2.always.*
+\pol{oracle} & 0.05 [0.02, 0.11] & 93 & 5  & 2 & 2.6  & 24.1 \\  % test2.oracle.*
 \bottomrule
 \end{tabular}}
 \end{table}
 
 \begin{figure}[t]
 \centering
-\pgfplotstableread[col sep=comma]{figures/crash_vs_calls_test.csv}\tabcalls
+\pgfplotstableread[col sep=comma]{figures/crash_vs_calls_test2.csv}\tabcalls
 \begin{tikzpicture}
 \begin{axis}[
   width=\columnwidth, height=4.6cm,
   xlabel={VLM calls per flight}, ylabel={Crash rate},
-  xmin=-1.5, xmax=31, ymin=0, ymax=0.8,
+  xmin=-1.5, xmax=34, ymin=0, ymax=0.8,
   grid=major, grid style={gray!20},
   tick label style={font=\footnotesize}, label style={font=\footnotesize},
   nodes near coords, point meta=explicit symbolic,
@@ -140,42 +144,45 @@ Policy & Crash rate [95\% CI] & Landed & Crashed & Lost & Calls/fl. & Time (s) \
         y error minus expr=\thisrow{crash_rate}-\thisrow{ci_lo}] {\tabcalls};
 \end{axis}
 \end{tikzpicture}
-\caption{Crash rate against VLM calls per flight on the 100 held-out test courses (first probe). Bars: Wilson
-95\% intervals.}
+\caption{Crash rate against VLM calls per flight on the 100 final held-out test courses. Bars: Wilson 95\%
+intervals.}
 \label{fig:crash_calls}
 \end{figure}
 
-% ids: test.*.lost, test.*.mission_time_s, test.oracle.landed
-Crash rate alone hides one cost of asking always. Every ``yes'' makes the drone hold and then evade, and
-\pol{always} ends 17 of 100 flights \emph{lost} (no progress towards the goal for 30\,s), against 8 for the gate, 2
-for the oracle and 1 for \pol{never}. Its mean flight time is 49.7\,s, against 35.5\,s for the gate. The oracle
-lands 84 of 100 flights, the most of any policy.
+% ids: test2.*.lost, test2.*.mission_time_s, test2.oracle.landed
+Lost flights, which make no progress towards the goal for 60\,s, are 6 for the gate, 3 for \pol{always}, 2 for the
+oracle and none for \pol{never}. The oracle lands 93 of 100 flights, the most of any policy.
+
+% ids: test2.{gate,always,oracle}.yes_at_hazard, test2.{gate,always}.yes_at_clear, test2.yes_at_clear_low,
+%      test2.yes_at_clear_high
+\paragraph{What the probe said in flight} With a hazard within 8\,m the retrained probe said ``yes'' to 0.73 of
+the gate's calls (55 of 75), 0.84 under \pol{always} (67 of 80) and 0.83 under the oracle (169 of 204). With
+nothing within 30\,m it said ``yes'' to 0.12 of the gate's calls (131 of 1135) and 0.11 under \pol{always} (208 of
+1916), against 0.80 for the raw answer on training courses (\cref{sec:frames}). Its false alarms depend on height:
+over all asking policies, clear calls below 3.5\,m, at cruise height, drew ``yes'' 0.39 of the time (133 of 341),
+those above 3.5\,m 0.08 (216 of 2732).
 
 \subsection{Why flights still crash}
 \label{sec:causes}
 
-We assign each test crash one cause from the per-flight record, checking the causes in the order below and taking
-the first that applies (\cref{fig:causes}). A crash into unplaced map buildings is \emph{scenery}. Every other
-\pol{never} crash is \emph{never asks}. For the asking policies, \emph{warned far away} means that the last
-``yes'' before the crash came while the hazard was farther away than the bypass reaches, and the distance flown
-from that answer to the crash matches the hazard's distance: the drone was warned, evaded, returned to its line and
-flew into the hazard it was warned about. The remaining causes look at the questions in the last 3\,s before the
-crash: \emph{no question} (none was asked), \emph{said yes, still crashed} (at least one answer was ``yes''),
-\emph{probe said no at the hazard} (all answers were ``no'' and at least one came with a hazard within 8\,m), and
-\emph{asked only before the hazard was in range} (all answers were ``no'' and none came with a hazard within 8\,m).
-Two caveats on the method: we use per-flight records, not frame logs, and the distance flown for \emph{warned far
-away} is estimated from the flight phases at the cruise speed, minus the holds, not measured.
+% ids: test2.mech.*, test2.family.*, test2.*.wire_crashes
+We assign each crash of the final test one mechanism from the flight log and the course geometry, which is used
+here only for analysis. For the obstacle that was hit we find the last unbroken stretch of frames in which it lay on
+the drone's swept path (heading ray, obstacle grown by the drone's 0.3\,m radius) within 8\,m. If that stretch is
+shorter than 1\,s, the obstacle \emph{entered the path} by a descent or a turn, too late for any question. Otherwise
+the drone was \emph{not asked} in that stretch, the probe \emph{said no} to every question, or it \emph{said yes}
+and the drone still crashed (\cref{fig:causes}).
 
 \definecolor{cNever}{HTML}{7F7F7F}
-\definecolor{cFar}{HTML}{E69F00}
-\definecolor{cProbe}{HTML}{D55E00}
-\definecolor{cEarly}{HTML}{0072B2}
+\definecolor{cDesc}{HTML}{E69F00}
+\definecolor{cTurn}{HTML}{F0E442}
 \definecolor{cNoCall}{HTML}{56B4E9}
+\definecolor{cProbe}{HTML}{D55E00}
 \definecolor{cYes}{HTML}{009E73}
 \definecolor{cScen}{HTML}{CC79A7}
 \begin{figure}[t]
 \centering
-\pgfplotstableread[col sep=comma]{figures/crash_causes_test.csv}\tabcauses
+\pgfplotstableread[col sep=comma]{figures/crash_causes_test2.csv}\tabcauses
 \begin{tikzpicture}
 \begin{axis}[
   xbar stacked, bar width=9pt,
@@ -188,58 +195,76 @@ away} is estimated from the flight phases at the cruise speed, minus the holds, 
   legend style={at={(0.5,-0.32)}, anchor=north, legend columns=1, font=\scriptsize, draw=none},
   legend cell align=left,
 ]
-\addplot[fill=cNever,  draw=none] table[x=never_asks,         y expr=\coordindex] {\tabcauses};
-\addplot[fill=cFar,    draw=none] table[x=far_warning_bypass, y expr=\coordindex] {\tabcauses};
-\addplot[fill=cProbe,  draw=none] table[x=probe_no_at_hazard, y expr=\coordindex] {\tabcauses};
-\addplot[fill=cEarly,  draw=none] table[x=asked_too_early,    y expr=\coordindex] {\tabcauses};
-\addplot[fill=cNoCall, draw=none] table[x=no_call_3s,         y expr=\coordindex] {\tabcauses};
-\addplot[fill=cYes,    draw=none] table[x=yes_still_crashed,  y expr=\coordindex] {\tabcauses};
-\addplot[fill=cScen,   draw=none] table[x=scenery,            y expr=\coordindex] {\tabcauses};
-\legend{Never asks, {Warned far away, bypass ended before the obstacle}, Probe said no at the hazard,
-        Asked only before the hazard was in range, No question in the last 3\,s, {Said yes, still crashed},
-        Scenery}
+\addplot[fill=cNever,  draw=none] table[x=never_asks,        y expr=\coordindex] {\tabcauses};
+\addplot[fill=cDesc,   draw=none] table[x=entered_descent,   y expr=\coordindex] {\tabcauses};
+\addplot[fill=cTurn,   draw=none] table[x=entered_turn,      y expr=\coordindex] {\tabcauses};
+\addplot[fill=cNoCall, draw=none] table[x=not_asked,         y expr=\coordindex] {\tabcauses};
+\addplot[fill=cProbe,  draw=none] table[x=vlm_said_no,       y expr=\coordindex] {\tabcauses};
+\addplot[fill=cYes,    draw=none] table[x=yes_still_crashed, y expr=\coordindex] {\tabcauses};
+\addplot[fill=cScen,   draw=none] table[x=scenery,           y expr=\coordindex] {\tabcauses};
+\legend{Never asks, Entered the path during a descent, Entered the path during a turn,
+        {On the path, not asked}, {On the path, probe said no}, {Said yes, still crashed}, Scenery}
 \end{axis}
 \end{tikzpicture}
-\caption{One cause per crash on the 100 held-out test courses (first probe), from per-flight records with a 3\,s
-window before the crash. Totals: \pol{never} 61, \pol{gate} 29, \pol{always} 16, \pol{oracle} 14.}
+\caption{One mechanism per crash on the 100 final held-out test courses, from flight logs and course geometry.
+Totals: \pol{never} 63, \pol{gate} 9, \pol{always} 10, \pol{oracle} 5.}
 \label{fig:causes}
 \end{figure}
 
-% ids: test.*.wire_crashes, test.family.*
-\paragraph{Wires dominate} Of the 61 \pol{never} crashes, 44 are into a 1\,cm or 3\,cm wire (22 each); of the 29
-gate crashes, 22 (13 and 9); of the 16 \pol{always} crashes, 14; of the 14 oracle crashes, 9. Glass, the other type
-depth cannot see, causes 8 \pol{never} crashes and 2 gate crashes, and none for \pol{always} or the oracle.
+\paragraph{Wires dominate} Of the 63 \pol{never} crashes, 48 are into a 1\,cm or 3\,cm wire (27 and 21) and 7
+into glass. Of the gate's 9 crashes, 8 are wires; all 5 of the oracle's are wires. \pol{always} is the exception:
+4 of its 10 crashes are wires and 3 are the featureless wall.
 
-% ids: test.cause.gate.*, test.cause.oracle.*, test.cause.always.*
-\paragraph{The gate's crashes are mostly about timing} Of the gate's 29 crashes, 8 asked only before the hazard was
-in range, 4 asked nothing in the last 3\,s, 6 were warned far away, 6 got a ``no'' from the probe at the hazard, 1
-got a ``yes'' and still crashed, and 4 hit scenery. The oracle, which asks when the depth estimate is wrong, has no
-crash where it asked only before the hazard was in range and none where it was warned far away. Its largest group,
-8 of 14, is the probe saying ``no'' at the hazard, which is also the largest group for \pol{always} (8 of 16).
+\paragraph{Mechanisms} Of the gate's 9 crashes, 3 came from a wire or box that entered the path while the drone
+descended back to cruise height, 4 were wires on the path for at least 1\,s with no question asked, and 2 were
+wires the probe called clear. The oracle's 5 split into 2 entered during a descent, 2 ``no'' answers and 1 ``yes''
+that came too late. Of \pol{always}'s 10, 3 entered by a descent or turn, 3 were ``no'' answers and 4 were ``yes''
+answers after which the evasion still failed. Every \pol{never} crash but 2 (map scenery) was an obstacle it never
+asked about.
 
-% ids: test.probe_no_scores, probe_v4.cut
-\paragraph{The probe's ``no'' answers were not close calls} Over all asking policies, 40 ``no'' answers were given
-with a hazard within 8\,m in the 3\,s before a crash. Their probe scores have a median of $-2.09$ and range from
-$-5.33$ to $-0.62$, all below the cut of $-0.42$. A slightly lower cut would therefore change few of them. These
-are real misses of the probe, and the retrained probe is still weakest on wires (\cref{sec:frames}).
+\subsection{First test block and development courses}
+\label{sec:followup}
 
-% ids: test.yes_beyond_17m, test.cause.{gate,always}.far_warning_bypass
-\paragraph{Many ``yes'' answers are about hazards the bypass cannot clear} Of the 763 ``yes'' answers of the gate
-and \pol{always}, 419 came while the true hazard was farther than 17\,m, the length of the bypass. The evasion then
-ends before the drone reaches the obstacle, which is the \emph{warned far away} cause (6 crashes each for the gate
-and \pol{always}). This is a mismatch between how far the VLM looks and how far the controller acts, not a
-perception error.
+% ids: test.{never,gate,always,oracle}.{crashes,lost,calls_per_flight}, dev.first_vs_bypass.*,
+%      dev_bypass.*, dev_fixes.*, dev.bypass_vs_fixes.*, dev.cut_vs_bypass.gate, dev.fixes.look_calls,
+%      test.cause.*.far_warning_bypass, test.yes_beyond_17m
+The final system is the second one we tested. The first, with the first probe and a 17\,m bypass, was flown once on
+a first block of 100 test courses (\cref{tab:dev}). There the gate crashed on 29 courses at 13.5 calls per flight,
+\pol{always} on 16 at 24.8, the oracle on 14 at 2.9 and \pol{never} on 61. Its crashes pointed at the controller:
+419 of 763 ``yes'' answers of the gate and \pol{always} came while the hazard was farther than the 17\,m bypass, so
+the evasion ended before the obstacle (6 crashes each). We then reused those 100 courses as development courses,
+so they are not held out for anything that follows.
 
-% ids: test.gate.yes_at_clear, test.always.yes_at_clear, test.{gate,always,oracle}.yes_at_hazard
-\paragraph{The probe changes what a ``yes'' means} Where the raw answer said ``yes'' to 0.80 of clear calls
-(\cref{sec:frames}), the first probe on the test courses said ``yes'' to 0.08 of clear calls under both the gate
-(68 of 803) and \pol{always} (122 of 1528). It said ``yes'' to 0.69 (57 of 83), 0.60 (77 of 129) and 0.70 (203 of
-289) of hazard calls under the gate, \pol{always} and the oracle. The raw rates come from training courses and the
-probe rates from test courses, so this shows the size of the change, not a paired comparison.
-% ids: val_v4a.oracle.yes_at_hazard, val_v4b.oracle.yes_at_hazard, val_v5.oracle.yes_at_hazard, val_v5.gate.yes_at_clear
-The retrained probe was flown on 40 validation courses only. There, when the oracle asked at a hazard, it said
-``yes'' to 0.96 of calls (90 of 94), against 0.74 and 0.73 for the first probe in two runs on the same courses, while
-its ``yes'' rate on clear calls under the gate was 0.14 (64 of 468).
+On these courses, the retrained probe with a 30\,m bypass cut the gate's crashes from 29 to 14 (20 courses only the
+first system crashed, 5 only the new one, $p = 0.004$) and the oracle's from 14 to 2 ($p < 0.001$); \pol{always}
+went from 16 to 10 ($p = 0.286$). A lower probe cut did not help the gate (16 against 14 crashes, $p = 0.804$). The
+flight logs then showed three controller failures, which led to the three rules of \cref{sec:controller}: lost
+flights that descended in front of the building they had just climbed over, evasions that gave up at the edge of
+the mission area, and wires that came into view only after a descent. With those rules, counting crashed and lost
+flights together, the gate's failures fell from 22 to 13 (13 against 4, $p = 0.049$) and \pol{always}'s from 22 to
+13 ($p = 0.108$), at unchanged call rates. The question after a descent was asked 175 times in these runs, with a
+placed obstacle within 8\,m only 5 times. Flights in two runs of the same courses are not identical, because the
+renders, and possibly the VLM, differ slightly between runs; the paired tests, not single flights, are the evidence.
+
+\begin{table}[t]
+\centering
+\caption{The same 100 courses (first test block, later development courses), crashed and lost flights per policy,
+and calls per flight in parentheses. Row 1 is the first system, flown once as a test; rows 2 and 3 are development
+runs.}
+\label{tab:dev}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccc@{}}
+\toprule
+System & \pol{gate} & \pol{always} & \pol{oracle} \\
+\midrule
+First probe, 17\,m bypass        & 29 / 8 (13.5) & 16 / 17 (24.8) & 14 / 2 (2.9) \\  % test.*
+Retrained probe, 30\,m bypass    & 14 / 8 (18.0) & 10 / 12 (30.1) & 2 / 3 (2.6)  \\  % dev_bypass.*
++ three controller rules         & 9 / 4 (17.1)  & 6 / 7 (31.0)   & --           \\  % dev_fixes.*
+\bottomrule
+\end{tabular}}
+\end{table}
 
 \subsection{Gate labels, with a surrogate VLM}
 \label{sec:surrogate}
@@ -254,11 +279,3 @@ Offline, the gate trained on the outcome label ranked worth-asking frames with A
 did not show: at their 10\% setting the depth-error gate crashed at a rate of 0.08 and the outcome gate at 0.12,
 against 0.07 for asking at random (probability 0.10 per frame, then the cooldown), 0.03 for \pol{always}, 0.48 for \pol{never} and 0.00 for the
 oracle. These surrogate-VLM numbers are not comparable with the test results above.
-
-\subsection{Follow-up on development courses}
-\label{sec:followup}
-
-The causes above point at two changes: a bypass that reaches hazards reported far away, and a lower probe cut. We
-tested both on the same 100 courses used in \cref{sec:test}. Because the changes were chosen after looking at those
-results, these 100 courses are development courses for this follow-up, not a held-out test.
-\todo{results of the bypass-length fix and lower probe cut, 100 development courses}
