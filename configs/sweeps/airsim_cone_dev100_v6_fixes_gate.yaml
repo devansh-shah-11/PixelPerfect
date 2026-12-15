@@ -1,0 +1,28 @@
+# DEV run on the re-designated dev block 101500-101599 (header of airsim_cone_dev100_v5_bypass30.yaml): the "after" state of three
+# controller / loop fixes, measured seed by seed against job 78097 (results/sweeps/cone_dev100_v5_bypass30, the "before" state,
+# same seeds, policies, probe, gate and settings). Each fix is a flag whose default is the old behaviour (AGENT_LOG 2026-12-15):
+#   controller.approach_high: after a climb whose bypass leg was cut short at the goal, fly to the goal at height and land there,
+#     instead of descending in place in front of what it climbed over (lost-flight loop: gate 8 of 8 lost, always ~9 of 12);
+#   controller.evade_climb_at_edge: at the edge of the mission area the climb of an evasion goes on (only the sideways part stops);
+#     before, the evasion gave up there and the alert cooldown then ignored the next yes answers (always 101593);
+#   loop.look_before_go: one VLM call when a descent back to cruise height ends (wires 1 to 2 m ahead after a descent, no call).
+# Not changed (no tuning on dev): bypass 30, probe cut -2.02, gate tau 0.256, evade_cooldown_m 15, delay 1 s.
+# Oracle is not flown (2 crashes in 78097, nothing to measure). One policy per file so the two jobs run in parallel without sharing
+# a results file: airsim_cone_dev100_v6_fixes_gate.yaml and airsim_cone_dev100_v6_fixes_always.yaml (identical apart from policy and out).
+#   sbatch --time=04:00:00 --export=ALL,PA_ENV=/scratch/dns5508/envs/pa,HF_HOME=/scratch/$USER/hf,CMD="python -m eval.sweep --config configs/sweeps/airsim_cone_dev100_v6_fixes_gate.yaml" hpc/airsim_job.sbatch
+backend: airsim
+backend_kw: {configs: "${PP_SIM_CONFIGS}", scene_file: scene_cap_400.jsonc}   # start poses: from configs/scenario.yaml
+stack: da2
+judge: probe
+judge_kw: {probe: results/vlm_probe/qwen8b_r12_bal/probe.json}   # v5: frozen 8B + probe head, layer -18, cut at train FPR 0.15
+delay_s: 1.0
+split: test
+final_test_run: true   # the sweep's test guard; here it means "re-designated dev block", not a final test
+seeds: {file: configs/seeds.yaml, skip: 0, n: 100}
+scenario: {file: configs/scenario.yaml}
+controller: {avoid_mode: choose, evade_bypass_m: 30.0, approach_high: true, evade_climb_at_edge: true}
+loop: {t_max: 180.0, lost_s: 60.0, vlm_response: sidestep, look_before_go: true}
+policies:
+  - {name: gate_mlp, policy: gate, model_path: results/gate/gate_mlp_depth+temporal+image.pkl, tau: 0.256, cooldown_s: 1.0}
+out: results/sweeps/cone_dev100_v6_fixes_gate
+flight_logs: true

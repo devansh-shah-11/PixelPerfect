@@ -323,3 +323,4 @@
 - Sanity check: laptop pytest 268 passed, 1 skipped; `probe.json` scores equal sklearn `decision_function` on 300 round-2 frames (max abs diff 5e-6).
 - Unblocked: v5 val sweep (A100, ~2.5 h, 40 val seeds x 4 policies). Still blocked: test run for v5 needs a Decision-log row (second use of test seeds, D14).
 - Backup reminder: `configs/` touched.
+- 2026-12-14 | 92a4edb | control: bypass leg after a climb capped at the goal (`_bypass_length`); dev-100 sweep configs on re-designated block 101500-101599 (v5 probe, evade_bypass_m 30, lost_s 60, t_max 180; plus gate_mlp with probe cut -3.23). Advances the gate/VLM closed-loop work after the test run (69795). Unblocked: two parallel A100 jobs. Blocked: Decision-log row (D14 re-designation, bypass 30, lost/timeout limits) by DS.

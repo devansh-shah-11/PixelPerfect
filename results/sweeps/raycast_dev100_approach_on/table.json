@@ -1,0 +1,72 @@
+{
+ "always": {
+  "flights": 100,
+  "judges": [
+   "surrogate VLM"
+  ],
+  "crash_rate": 0.03,
+  "crash_rate_ci": [
+   0.010254523944281516,
+   0.08451936489857499
+  ],
+  "crashes_per_km": 0.3671032421579406,
+  "success_rate": 0.97,
+  "success_rate_ci": [
+   0.9154806351014251,
+   0.9897454760557185
+  ],
+  "mission_time_s_mean": 50.97700000000002,
+  "mission_time_s_median": 49.1,
+  "avg_speed_mps": 1.6030931596602385,
+  "calls_per_flight": 25.44,
+  "outcomes": {
+   "landed": 97,
+   "crashed": 3,
+   "left_area": 0,
+   "lost": 0,
+   "timeout": 0
+  },
+  "query_rate": 0.09962015898500215,
+  "delay_charged_s_per_flight": 25.44,
+  "latency_s": {
+   "p50": 1.0,
+   "p95": 1.0,
+   "p99": 1.0
+  }
+ },
+ "oracle": {
+  "flights": 100,
+  "judges": [
+   "surrogate VLM"
+  ],
+  "crash_rate": 0.07,
+  "crash_rate_ci": [
+   0.0343192608798127,
+   0.13749514806152413
+  ],
+  "crashes_per_km": 1.1163421486620075,
+  "success_rate": 0.93,
+  "success_rate_ci": [
+   0.8625048519384759,
+   0.9656807391201874
+  ],
+  "mission_time_s_mean": 17.624000000000002,
+  "mission_time_s_median": 19.3,
+  "avg_speed_mps": 3.5579204493871988,
+  "calls_per_flight": 1.08,
+  "outcomes": {
+   "landed": 93,
+   "crashed": 7,
+   "left_area": 0,
+   "lost": 0,
+   "timeout": 0
+  },
+  "query_rate": 0.006528046421663443,
+  "delay_charged_s_per_flight": 1.08,
+  "latency_s": {
+   "p50": 1.0,
+   "p95": 1.0,
+   "p99": 1.0
+  }
+ }
+}

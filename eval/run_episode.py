@@ -88,6 +88,11 @@ class LoopConfig:
     land_tol_m: float = 0.1  # and at most this far above the landing height
     lost_s: float = 30.0  # "lost": no progress towards the goal for this long
     progress_m: float = 0.5  # what counts as progress
+    # "Look before going" (AGENT_LOG 2026-12-15): one VLM call, for every policy that asks at all, on the frame where a descent back
+    # to cruise height ends. The forward camera sees what lies at cruise height only once it is there (dev block: wires 1 to 2 m
+    # ahead after a descent, no call in between). Off by default: earlier runs keep their meaning. Logged per call as reason "look".
+    # A look at take-off was tried and dropped (laptop A/B: a false "yes" there starts a full evasion at the start of the flight).
+    look_before_go: bool = False
 
     def __post_init__(self) -> None:
         if self.delay_s <= 0:
@@ -148,6 +153,7 @@ def run_episode(scenario: Scenario, sim: Any, stack: Any, controller: Any, polic
     latencies: list[float] = []
     avoid_until, distance, delay_total, crashed, reached = -1.0, 0.0, 0.0, False, False
     avoid_dir: str | None = None  # the VLM's direction for the current avoidance window (not carried by a fork)
+    prev_phase = getattr(controller, "phase", None)  # look_before_go: the controller's phase on the previous step
     if resume is not None:
         avoid_until, distance = resume.avoid_until, resume.distance
     episode_id = f"{scenario.split}-{scenario.seed}-{getattr(policy, 'name', 'policy')}"
@@ -250,6 +256,10 @@ def run_episode(scenario: Scenario, sim: Any, stack: Any, controller: Any, polic
         if hasattr(policy, "set_truth"):
             policy.set_truth(truth_min < cfg.d_safe <= est_min)
         asked = bool(policy.should_ask(state.t, feats, public, history))
+        look = (cfg.look_before_go and getattr(policy, "name", "") != "never"
+                and prev_phase == "return" and ph not in (None, "return"))
+        reason = "policy" if asked else ("look" if look else None)
+        asked = asked or look
         answer = conf = lat = None
         charged = 0.0
         if asked:
@@ -281,7 +291,7 @@ def run_episode(scenario: Scenario, sim: Any, stack: Any, controller: Any, polic
             calls.append({"t": round(state.t, 2), "answer": answer, "score": round(conf, 4), "gate": getattr(policy, "last_score", None),
                           "est_min": round(est_min, 2), "truth_min": round(float(truth_min), 2),
                           "truth": call_truth(truth_min, truth_family, cfg.d_safe, cfg.d_clear),
-                          "phase": getattr(controller, "phase", None), "alt": round(state.alt, 2)})
+                          "phase": getattr(controller, "phase", None), "alt": round(state.alt, 2), "reason": reason})
             if cfg.vlm_response == "sidestep":
                 if answer and est_min >= controller.d_safe:  # depth does not show it: the VLM is the only sensor that does
                     controller.alert(state.public())
@@ -316,6 +326,7 @@ def run_episode(scenario: Scenario, sim: Any, stack: Any, controller: Any, polic
             obstacle_family=family if family not in (None, "ground") else None, gate_score=getattr(policy, "last_score", None),
             scenery_min_gt=scn_min))
         history.append(RuntimeStep(t=state.t, asked=asked, vlm_answer=answer, action_taken=action, gate_score=getattr(policy, "last_score", None)))
+        prev_phase = ph
         state = new
         if collision:
             crashed, outcome = True, "crashed"

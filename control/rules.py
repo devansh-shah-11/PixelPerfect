@@ -32,6 +32,9 @@ Mission (``set_mission``; only on courses with a goal point, so line courses beh
   is the estimate's corridor minimum when avoidance started, or ``d_judge`` (the range the VLM is asked about) when
   only the VLM saw something. A new obstacle on the way starts a new avoidance episode at once. Then turn back
   towards the goal and descend in place to the cruise height while the corridor reads clear;
+- except near the goal: when the bypass leg after a climb was cut short at the goal (``_bypass_length``), the drone
+  keeps its height when the leg ends and flies to the goal (phase "approach"); the landing then descends there. Descending in place there put it back in front of what it had climbed over, 5 to 15 m short of the goal,
+  and it climbed and descended until the flight was lost (dev block 101500-101599, AGENT_LOG 2026-12-15);
 - within ``land_radius_m`` of the goal (horizontally), stop and descend to the landing height, then hold;
 - soft geofence: the mission area is ``area_half_width_m`` either side of the start-to-goal line. Within
   ``fence_margin_m`` of its edge, a side that would carry the drone further out counts as blocked (for the
@@ -76,7 +79,8 @@ class RuleController:
                  fence_margin_m: float = 3.0, max_side_switches: int = 1, evade_yaw_steps: int = 10, evade_extra_steps: int = 3,
                  evade_max_steps: int = 13, evade_timeout_steps: int = 30, evade_clear_needed: int = 2, evade_bypass_m: float = 15.0,
                  evade_climb_max_m: float = 6.0, evade_total_steps: int = 120, evade_side_m: float = 8.0,
-                 evade_cooldown_m: float = 15.0, fence_guard_m: float = 2.0, avoid_climb_max_m: float = 6.0) -> None:
+                 evade_cooldown_m: float = 15.0, fence_guard_m: float = 2.0, avoid_climb_max_m: float = 6.0,
+                 approach_high: bool = True, evade_climb_at_edge: bool = False) -> None:
         if avoid_mode not in ("climb_first", "choose"):
             raise ValueError(f"avoid_mode must be 'climb_first' or 'choose', got {avoid_mode!r}")
         self.d_safe, self.hysteresis, self.alt_max, self.alt_margin, self.heading_tol = d_safe, hysteresis, alt_max, alt_margin, heading_tol
@@ -89,6 +93,11 @@ class RuleController:
         # "Over" is only tried up to this height above cruise (above the avoidance start with no mission): an object that a climb of
         # this size has not cleared is taken to be tall (wall, building), and the drone goes around it instead of up to alt_max.
         self.avoid_climb_max_m = avoid_climb_max_m
+        self.approach_high = approach_high  # False: the old rule (descend in place after a leg cut short at the goal), for A/B runs
+        # True: the climb of an evasion goes on at the edge of the mission area (climbing never carries the drone outward); only the
+        # sideways part stops there. False (old): the evasion gives up at the edge, which also starts the alert cooldown, so the next
+        # "yes" answers were ignored (dev block, always 101593: glass 6 m ahead, three yes answers, crash).
+        self.evade_climb_at_edge = evade_climb_at_edge
         self.fence_guard_m = fence_guard_m  # the hard geofence guard acts this far inside the edge of the mission area
         self.evade_yaw_steps, self.evade_extra_steps, self.evade_max_steps = evade_yaw_steps, evade_extra_steps, evade_max_steps
         self.evade_timeout_steps, self.evade_clear_needed, self.evade_bypass_m = evade_timeout_steps, evade_clear_needed, evade_bypass_m
@@ -110,6 +119,8 @@ class RuleController:
         self.avoid_start_alt = 0.0
         self.bypass_from: tuple[float, float, float, float] | None = None
         self.landing = False
+        self.goal_high = False  # near the goal after going over: keep the height and fly there (no descent in place)
+        self.bypass_capped = False  # the current bypass leg was cut short at the goal
         self.evading = False  # a sidestep after a VLM "yes" that depth does not show
         self.evade_side: str | None = None  # the fallback turn, committed for the whole evasion: no left-right-left
         self.evade_start_alt = 0.0
@@ -259,7 +270,9 @@ class RuleController:
         self.evading = False
         if bypass:  # the climb cleared it: the bypass leg flies on past the object at that height
             self.climbed = self.evade_start_alt + 0.2 < -state.position[2]
-            self.bypass_from = (state.position[0], state.position[1], state.yaw, self._bypass_length(state)) if self.goal is not None else None
+            length = self._bypass_length(state)
+            self.bypass_capped = length < self.evade_bypass_m
+            self.bypass_from = (state.position[0], state.position[1], state.yaw, length) if self.goal is not None else None
             self.bypass_over = self.climbed  # after going over, the bypass keeps the height until it is past
         else:  # gave up, sidestepped or hit the fence: back to goal seeking, and no new evasion for a while
             self.evade_cooldown_from = (state.position[0], state.position[1])
@@ -281,12 +294,13 @@ class RuleController:
             self._end_evasion(state, bypass=True)  # a policy that does not ask again (the gate) ends it by the timeout
             return None
         edge = self.goal is not None and self.half_width is not None and abs(self._cross_track(state)) >= self.half_width - self.fence_margin_m
-        if self.evade_steps >= self.evade_total_steps or edge:
+        alt = -state.position[2]
+        climbing = self.evade_side_from is None and alt < self.evade_start_alt + self.evade_climb_max_m and alt < self.alt_max - self.alt_margin
+        if self.evade_steps >= self.evade_total_steps or (edge and not (self.evade_climb_at_edge and climbing)):
             self._end_evasion(state, bypass=False)
             return None
         self.phase = "evade"
-        alt = -state.position[2]
-        if self.evade_side_from is None and alt < self.evade_start_alt + self.evade_climb_max_m and alt < self.alt_max - self.alt_margin:
+        if climbing:
             return Action.CLIMB
         if self.evade_turn_left > 0:  # still blocked at the top: turn to the committed side
             self.evade_turn_left -= 1
@@ -318,7 +332,7 @@ class RuleController:
         if self.avoiding:  # the avoidance episode just ended
             self.avoiding, self.side = False, None
             self.bypass_from = self.avoid_start if self.goal is not None else None
-            self.bypass_over = self.climbed
+            self.bypass_over, self.bypass_capped = self.climbed, False
         if self.bypass_from is not None:
             x0, y0, h0, dist = self.bypass_from
             dx, dy = x - x0, y - y0
@@ -332,10 +346,12 @@ class RuleController:
                 self.phase = "bypass"
                 return Action.CONTINUE
             self.bypass_from = None
-        if self.cruise_alt is not None and alt > self.cruise_alt + self.alt_tol_m:
+            if self.approach_high and self.bypass_over and self.bypass_capped:
+                self.goal_high = True  # the landing descends at the goal, whose surroundings the course keeps free
+        if self.cruise_alt is not None and alt > self.cruise_alt + self.alt_tol_m and not self.goal_high:
             self.phase = "return"
             return Action.DESCEND
-        self.phase = "cruise"
+        self.phase = "approach" if self.goal_high else "cruise"
         bearing = math.atan2(self.goal[1] - y, self.goal[0] - x) if self.goal is not None else self.goal_bearing
         err = _wrap(bearing - drone_state.yaw)
         if abs(err) > self.heading_tol:
@@ -349,4 +365,5 @@ class RuleController:
                 "evade_yaw_steps": self.evade_yaw_steps, "evade_extra_steps": self.evade_extra_steps, "evade_max_steps": self.evade_max_steps,
                 "evade_timeout_steps": self.evade_timeout_steps, "evade_clear_needed": self.evade_clear_needed, "evade_bypass_m": self.evade_bypass_m,
                 "evade_climb_max_m": self.evade_climb_max_m, "evade_total_steps": self.evade_total_steps,
-                "evade_side_m": self.evade_side_m, "fence_guard_m": self.fence_guard_m, "avoid_climb_max_m": self.avoid_climb_max_m, "evade_cooldown_m": self.evade_cooldown_m}
+                "evade_side_m": self.evade_side_m, "fence_guard_m": self.fence_guard_m, "avoid_climb_max_m": self.avoid_climb_max_m, "evade_cooldown_m": self.evade_cooldown_m,
+                "approach_high": self.approach_high, "evade_climb_at_edge": self.evade_climb_at_edge}
