@@ -1,0 +1,37 @@
+{
+ "gate_mlp": {
+  "flights": 100,
+  "judges": [
+   "qwen3-vl-8b-probe-L-18"
+  ],
+  "crash_rate": 0.16,
+  "crash_rate_ci": [
+   0.10095288451828571,
+   0.2442026946446318
+  ],
+  "crashes_per_km": 1.75302986560287,
+  "success_rate": 0.75,
+  "success_rate_ci": [
+   0.6569553637346054,
+   0.8245478868808965
+  ],
+  "mission_time_s_mean": 50.23199999999999,
+  "mission_time_s_median": 44.2,
+  "avg_speed_mps": 1.8169802118171687,
+  "calls_per_flight": 19.01,
+  "outcomes": {
+   "landed": 75,
+   "crashed": 16,
+   "left_area": 0,
+   "lost": 9,
+   "timeout": 0
+  },
+  "query_rate": 0.06088655435270002,
+  "delay_charged_s_per_flight": 19.01,
+  "latency_s": {
+   "p50": 0.1570789600000353,
+   "p95": 0.1728031650000048,
+   "p99": 0.1877937290000773
+  }
+ }
+}

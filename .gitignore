@@ -255,3 +255,7 @@ b2_101150_true/*
 results/vlm_features/*/shard_*.npz
 results/vlm_data*/
 results/sweeps/cone_vlm_data*/flights/
+
+# Per-frame flight logs (one jsonl per flight, ~50 MB per 300-flight sweep): keep them on HPC scratch / the zips.
+# Each sweep's results.jsonl, table.json and table.md stay tracked; only the flights/ folder is ignored.
+results/sweeps/*/flights/
