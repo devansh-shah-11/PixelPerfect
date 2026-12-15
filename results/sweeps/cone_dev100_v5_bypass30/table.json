@@ -1,0 +1,107 @@
+{
+ "always": {
+  "flights": 100,
+  "judges": [
+   "qwen3-vl-8b-probe-L-18"
+  ],
+  "crash_rate": 0.1,
+  "crash_rate_ci": [
+   0.0552291368050726,
+   0.17436566221012445
+  ],
+  "crashes_per_km": 1.0934504287528475,
+  "success_rate": 0.78,
+  "success_rate_ci": [
+   0.6892964640723263,
+   0.8499871766170359
+  ],
+  "mission_time_s_mean": 60.64299999999999,
+  "mission_time_s_median": 55.2,
+  "avg_speed_mps": 1.508065564038719,
+  "calls_per_flight": 30.06,
+  "outcomes": {
+   "landed": 78,
+   "crashed": 10,
+   "left_area": 0,
+   "lost": 12,
+   "timeout": 0
+  },
+  "query_rate": 0.09828989961743452,
+  "delay_charged_s_per_flight": 30.06,
+  "latency_s": {
+   "p50": 0.1675764874999004,
+   "p95": 0.19528647725019255,
+   "p99": 0.21962555124882754
+  }
+ },
+ "gate_mlp": {
+  "flights": 100,
+  "judges": [
+   "qwen3-vl-8b-probe-L-18"
+  ],
+  "crash_rate": 0.14,
+  "crash_rate_ci": [
+   0.08526343626497376,
+   0.2213718828487036
+  ],
+  "crashes_per_km": 1.5621947094937136,
+  "success_rate": 0.78,
+  "success_rate_ci": [
+   0.6892964640723263,
+   0.8499871766170359
+  ],
+  "mission_time_s_mean": 47.92400000000001,
+  "mission_time_s_median": 42.9,
+  "avg_speed_mps": 1.8699922794424508,
+  "calls_per_flight": 18.03,
+  "outcomes": {
+   "landed": 78,
+   "crashed": 14,
+   "left_area": 0,
+   "lost": 8,
+   "timeout": 0
+  },
+  "query_rate": 0.06031310630895832,
+  "delay_charged_s_per_flight": 18.03,
+  "latency_s": {
+   "p50": 0.16814915299983113,
+   "p95": 0.19653607599993847,
+   "p99": 0.21613996834093996
+  }
+ },
+ "oracle": {
+  "flights": 100,
+  "judges": [
+   "qwen3-vl-8b-probe-L-18"
+  ],
+  "crash_rate": 0.02,
+  "crash_rate_ci": [
+   0.0055019675006616475,
+   0.07001179131757478
+  ],
+  "crashes_per_km": 0.27086023314023705,
+  "success_rate": 0.95,
+  "success_rate_ci": [
+   0.8882495301258955,
+   0.9784563209820079
+  ],
+  "mission_time_s_mean": 24.199,
+  "mission_time_s_median": 20.45,
+  "avg_speed_mps": 3.051316996570106,
+  "calls_per_flight": 2.6,
+  "outcomes": {
+   "landed": 95,
+   "crashed": 2,
+   "left_area": 0,
+   "lost": 3,
+   "timeout": 0
+  },
+  "query_rate": 0.012037594333070976,
+  "delay_charged_s_per_flight": 2.6,
+  "latency_s": {
+   "p50": 0.17070612950033137,
+   "p95": 0.19466121284995097,
+   "p99": 0.21500568378026402
+  }
+ }
+}

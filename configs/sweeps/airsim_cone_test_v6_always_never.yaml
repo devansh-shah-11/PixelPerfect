@@ -1,0 +1,26 @@
+# FINAL TEST for the v5 probe + the three controller fixes (D14: second and last use of test seeds; DS adds the Decision-log
+# row before submitting). Seeds 101600-101699 (test skip 100, n 100), disjoint from the dev block 101500-101599 that was used
+# to design the fixes. Settings are copied unchanged from the dev run airsim_cone_dev100_v6_fixes_*.yaml (jobs 78827/78828,
+# commit 4cec072): probe v5 cut -2.02, gate tau 0.256, bypass 30, 1 s delay, 15 m alert cooldown, approach_high,
+# evade_climb_at_edge, look_before_go. Nothing is tuned or rerun because of these results.
+# Random p 0.15 matches the gate's dev rate (0.0594 policy calls per frame; r ~ p / (1 + 10 p) with the 1 s cooldown).
+# Three jobs in parallel, two policies per job (oracle alone), each with its own out folder:
+#   airsim_cone_test_v6_gate_random.yaml, airsim_cone_test_v6_always_never.yaml, airsim_cone_test_v6_oracle.yaml
+#   sbatch --time=06:00:00 --export=ALL,PA_ENV=/scratch/dns5508/envs/pa,HF_HOME=/scratch/$USER/hf,CMD="python -m eval.sweep --config configs/sweeps/airsim_cone_test_v6_always_never.yaml" hpc/airsim_job.sbatch
+backend: airsim
+backend_kw: {configs: "${PP_SIM_CONFIGS}", scene_file: scene_cap_400.jsonc}   # start poses: from configs/scenario.yaml
+stack: da2
+judge: probe
+judge_kw: {probe: results/vlm_probe/qwen8b_r12_bal/probe.json}   # v5: frozen 8B + probe head, layer -18, cut at train FPR 0.15
+delay_s: 1.0
+split: test
+final_test_run: true   # D14: fresh test block 101600-101699, flown once
+seeds: {file: configs/seeds.yaml, skip: 100, n: 100}
+scenario: {file: configs/scenario.yaml}
+controller: {avoid_mode: choose, evade_bypass_m: 30.0, approach_high: true, evade_climb_at_edge: true}
+loop: {t_max: 180.0, lost_s: 60.0, vlm_response: sidestep, look_before_go: true}
+policies:
+  - {name: always, policy: always, cooldown_s: 1.0}
+  - {name: never, policy: never}
+out: results/sweeps/cone_test_v6_always_never
+flight_logs: true

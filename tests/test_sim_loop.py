@@ -789,6 +789,46 @@ def test_bypass_leg_after_a_climb_stops_at_the_goal(x0, bypass_m, expect):
     assert c.bypass_from is not None and c.bypass_from[3] == pytest.approx(expect)
 
 
+def _fly_after_going_over(x0: float, goal=(50.0, 0.0), bypass_m: float = 30.0, n: int = 200):
+    """Climb over a VLM "yes" at ``x0``, then fly with a clear corridor (yaw 4.5 degrees and 0.5 m per step, as in flight);
+    returns (action, phase, alt, x, y) per step."""
+    clear = banded(40.0, left=40.0, right=40.0, up=90.0)
+    c = RuleController(avoid_mode="choose", evade_bypass_m=bypass_m)
+    c.set_mission(goal, cruise_alt=2.0, land_alt=1.0)
+    c.alert(pos(x=x0))
+    x, y, yaw, alt, out = x0, 0.0, 0.0, 2.0, []
+    c.act(clear, pos(x=x, alt=alt))
+    alt = 4.0
+    c.clear()
+    c.clear()
+    for _ in range(n):
+        a = c.act(clear, pos(x=x, y=y, alt=alt, yaw=yaw))
+        out.append((a, c.phase, round(alt, 2), round(x, 2), round(y, 2)))
+        if a == Action.CONTINUE:
+            x, y = x + 0.5 * math.cos(yaw), y + 0.5 * math.sin(yaw)
+        yaw += {Action.YAW_RIGHT: math.radians(4.5), Action.YAW_LEFT: -math.radians(4.5)}.get(a, 0.0)
+        alt = max(alt + {Action.CLIMB: 0.2, Action.DESCEND: -0.2}.get(a, 0.0), 1.0)
+    return out
+
+
+def test_near_the_goal_the_drone_keeps_its_height_to_the_goal_instead_of_descending_in_place():
+    """Dev block 101500-101599: the leg cut short at the goal ended 5 to 15 m to the side of it, the drone descended in front of
+    what it had climbed over and looped until the flight was lost. Now it flies on at height and only descends at the goal."""
+    steps = _fly_after_going_over(x0=40.0, goal=(50.0, 8.0))
+    first_descent = next(i for i, s in enumerate(steps) if s[0] == Action.DESCEND)
+    assert all(s[2] == 4.0 for s in steps[:first_descent])  # no descent before the goal
+    _, phase, _, x, y = steps[first_descent]
+    assert phase == "landing" and math.hypot(50.0 - x, 8.0 - y) <= 2.0
+    assert "approach" in {s[1] for s in steps} and "return" not in {s[1] for s in steps}
+
+
+def test_far_from_the_goal_the_drone_still_descends_after_the_bypass():
+    steps = _fly_after_going_over(x0=0.0, n=120)
+    phases = [s[1] for s in steps]
+    assert "return" in phases and "approach" not in phases  # unchanged: back down to cruise height after a full leg
+    assert steps[phases.index("return")][3] == pytest.approx(32.0)  # 30 m leg + 2 m margin
+
+
 def test_evasion_turns_to_a_committed_side_only_when_the_climb_limit_is_reached():
     clear = banded(40.0, left=40.0, right=40.0, up=90.0)
     c = RuleController(avoid_mode="choose", evade_climb_max_m=3.0, evade_yaw_steps=5)
@@ -851,6 +891,39 @@ def test_the_evasion_ends_at_the_edge_of_the_mission_area():
     c.alert(pos(y=12.5, alt=2.0))  # inside the fence margin
     assert c.act(clear, pos(y=12.5, alt=2.0)) in (Action.CONTINUE, Action.YAW_LEFT, Action.YAW_RIGHT) and not c.evading
     assert c.phase != "evade" and c.evade_cooldown_from is not None
+
+
+def test_with_evade_climb_at_edge_the_climb_goes_on_at_the_edge_and_only_the_sidestep_stops():
+    """Dev block, always 101593: at the edge the evasion gave up at once, the cooldown then ignored three yes answers (glass ahead)."""
+    clear = banded(40.0, left=40.0, right=40.0, up=90.0)
+    c = RuleController(avoid_mode="choose", fence_margin_m=3.0, evade_climb_at_edge=True, evade_climb_max_m=1.0)
+    c.set_mission((50.0, 0.0), cruise_alt=2.0, land_alt=1.0, area_half_width_m=15.0)
+    c.alert(pos(y=12.5, alt=2.0))
+    assert c.act(clear, pos(y=12.5, alt=2.0)) == Action.CLIMB and c.evading and c.phase == "evade"
+    assert c.evade_cooldown_from is None
+    # at the top of the climb with the yes standing, the sidestep would carry it along the edge: the evasion ends there as before
+    a = c.act(clear, pos(y=12.5, alt=3.1))
+    assert not c.evading and a != Action.CLIMB and c.evade_cooldown_from is not None
+
+
+def test_look_before_go_asks_once_when_a_descent_ends():
+    class Silent(Never):
+        name = "silent"  # a policy that never asks by itself, but is not "never"
+    sc = cone(Obstacle("box_1m_grey", 20.0, 0.0, 2.0))  # climb_first goes over the box, then descends back to cruise height
+
+    def judge():
+        return SurrogateJudge(default_tpr=1.0, default_fpr=0.0, seed=0)
+
+    res_off = fly_cone(sc, TrueDepthStack(), policy=Silent(), judge=judge(), controller=RuleController())
+    res_on = fly_cone(sc, TrueDepthStack(), policy=Silent(), judge=judge(), controller=RuleController(), look_before_go=True)
+    assert res_off.n_calls == 0
+    phases = res_on.extra["phases"]
+    ends = [t for (_, a), (t, b) in zip(phases, phases[1:]) if a == "return"]
+    assert len(ends) == 1  # the flight has one descent
+    calls = res_on.extra["vlm_calls"]
+    assert [v["reason"] for v in calls] == ["look"]  # none at take-off
+    assert calls[0]["t"] == pytest.approx(ends[0] + 1.0)  # the frame where the descent ended, plus the hold
+    assert fly_cone(sc, TrueDepthStack(), policy=Never(), judge=judge(), controller=RuleController(), look_before_go=True).n_calls == 0
 
 
 def test_evasion_respects_the_height_cap_and_a_silent_policy_ends_it_by_timeout():

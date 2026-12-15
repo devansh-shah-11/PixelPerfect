@@ -1,0 +1,24 @@
+# LAPTOP A/B of controller change "approach_high" (fly to the goal at height after a bypass leg cut short at the goal;
+# control/rules.py, AGENT_LOG 2026-12-15). NOT a result for the report: Plan B raycast backend (placed obstacles only, no map
+# scenery), "blind" stand-in stack (misses thin and see-through obstacles, like DA2), SURROGATE VLM with placeholder rates.
+# Courses: the frozen configs/scenario.yaml on the re-designated dev block 101500-101599 (header of
+# configs/sweeps/airsim_cone_dev100_v5_bypass30.yaml), controller and loop settings as in that AirSim run.
+#   python -m eval.sweep --config configs/sweeps/raycast_dev100_approach.yaml --no-log --set controller.approach_high=false --set out=results/sweeps/raycast_dev100_approach_off
+#   python -m eval.sweep --config configs/sweeps/raycast_dev100_approach.yaml --no-log
+backend: raycast
+backend_kw: {width: 200, height: 113}
+stack: blind
+judge: surrogate
+judge_kw: {default_tpr: 0.80, default_fpr: 0.14, seed: 0}
+delay_s: 1.0
+split: test
+final_test_run: true   # the sweep's test guard; here it means "re-designated dev block", not a final test
+seeds: {file: configs/seeds.yaml, skip: 0, n: 100}
+scenario: {file: configs/scenario.yaml}
+controller: {avoid_mode: choose, evade_bypass_m: 30.0, approach_high: true}
+loop: {t_max: 180.0, lost_s: 60.0, vlm_response: sidestep}
+policies:
+  - {name: oracle, policy: oracle, cooldown_s: 1.0}
+  - {name: always, policy: always, cooldown_s: 1.0}
+out: results/sweeps/raycast_dev100_approach_on
+flight_logs: true
