@@ -3,7 +3,7 @@
 \label{sec:intro}
 
 A small drone that flies between buildings has to decide several times a second whether to keep going. The
-perception that can keep up with that rate is a monocular depth model such as Depth Anything V2-Small \todo{cite},
+perception that can keep up with that rate is a monocular depth model such as Depth Anything V2-Small \cite{depthanythingv2},
 which takes 14.8\,ms per frame on our GPU. It handles walls and buildings, but it does not see the obstacles that
 end flights at low altitude: 1\,cm and 3\,cm wires, thin poles, and glass. In our simulated courses the
 same rule controller crashes on 1 of 100 validation courses when it is given the simulator's true depth, and on 63
@@ -21,7 +21,7 @@ the fast stack, or on hand-written rules \cite{codrone,stressquery,fsdvln}.
 We study this question in closed-loop simulation (\cref{fig:arch}). A small learned gate reads the depth estimate
 and the image on every frame and predicts when the depth estimate is wrong; it is trained on labels from simulator
 ground truth, which the drone never sees in flight. Only when the gate fires does the drone hold and ask Qwen3-VL-8B
-\todo{cite} one question: does any object cross the flight path drawn on the image? The answer only decides whether
+\cite{qwen3vl} one question: does any object cross the flight path drawn on the image? The answer only decides whether
 the drone evades; the VLM never flies the drone. We found that the VLM's own yes/no answer carries little
 information in flight, so we read its answer with a linear probe on one of its hidden layers instead, from the same
 forward pass. Our contributions are:

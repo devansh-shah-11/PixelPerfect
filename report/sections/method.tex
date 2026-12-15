@@ -58,7 +58,7 @@ on each frame whether to ask a VLM, and the VLM's answer can only make the drone
 
 \subsection{Simulator and courses}
 \label{sec:courses}
-We fly in Project AirSim \todo{cite} on its CityEnviron map, stepping the simulator while it is paused, so that
+We fly in Project AirSim \cite{projectairsim}, the successor of AirSim \cite{airsim}, on its CityEnviron map, stepping the simulator while it is paused, so that
 simulated time moves only when we step it ($\Delta t = 0.1$\,s per step) and a slow model never costs simulated time
 by accident. The drone is kinematic and cruises at 5\,m/s. Its forward camera renders $400{\times}225$ pixels with
 a 90$^\circ$ horizontal field of view.
@@ -80,7 +80,7 @@ simulator's ground-truth geometry.
 
 \subsection{Fast stack and controller}
 \label{sec:controller}
-The fast stack is Depth Anything V2-Small with its metric outdoor checkpoint \todo{cite}, which runs in a median of
+The fast stack is Depth Anything V2-Small with its metric outdoor checkpoint \cite{depthanythingv2}, which runs in a median of
 14.8\,ms per frame on an A100. From the estimated depth we take the nearest distance $\dhat$ in a central corridor
 window (rows 0.4 to 0.6 and columns 0.45 to 0.55 of the image), the region the drone is about to fly through. The
 true distance $\dtrue$ in the same window comes from the simulator and is used only for labels and evaluation.
@@ -156,7 +156,7 @@ a training course.}
 When a policy asks, the VLM receives two images (\cref{fig:vlm_input}): the camera frame with the corridor window
 drawn on it as the highlighted region, and a full-resolution crop of that region, which enlarges thin structures. It is
 asked one fixed question: ``Does any object, including thin wires, cables, poles or glass,
-cross the highlighted region? Answer yes or no.'' We use Qwen3-VL-8B-Instruct \todo{cite} unmodified and do not let
+cross the highlighted region? Answer yes or no.'' We use Qwen3-VL-8B-Instruct \cite{qwen3vl} unmodified and do not let
 it generate text. One forward pass gives the logits of the answer tokens, and the raw score is
 $\operatorname{logit}(\text{yes}) - \operatorname{logit}(\text{no})$.
 

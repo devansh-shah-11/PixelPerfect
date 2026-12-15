@@ -22,7 +22,7 @@ Many fast/slow systems trigger the slow path on the fast planner's uncertainty \
 or anomalies \cite{critic}, or call it at a fixed rate \cite{slowbrain}; one study notes that most fast/slow driving
 planners use hand-designed triggers and examines gates that switch on and off too often \cite{asscg}, a problem we
 handle with a cooldown between calls. Conformal methods give guarantees on when a robot should ask for help
-\cite{knowno,pwc}, and learning to defer trains a classifier to hand inputs to an expert \todo{cite}. On drones,
+\cite{knowno,pwc}, and learning to defer trains a classifier to hand inputs to an expert \cite{l2d}. On drones,
 VLMs have been run as always-on copilots: heavy models overcorrect because of their delay and small ones
 hallucinate \cite{stressquery}, and asynchronous designs run the VLM beside a deterministic controller or a fast
 policy so that the delay is hidden \cite{vlmcopilot,fsdvln}. Hierarchical systems such as Astra \cite{astra} split a
@@ -31,7 +31,7 @@ answer, and we measure what that waiting costs.
 
 \paragraph{Thin obstacles, VLM blind spots and probes}
 Thin obstacles such as wires are a known failure case of drone depth and segmentation and have been studied as a
-separate problem \cite{ddos,ucorr}. VLMs have their own visual blind spots \todo{cite: MMVP / Eyes Wide Shut,
-Cambrian-1, Thinking in Space}. Linear probes on frozen hidden states are a standard way to test what a network
-represents \todo{cite: linear probing}. We use one for a practical reason: in our flights the VLM's hidden state
+separate problem \cite{ddos,ucorr}. VLMs have their own visual blind spots: they miss fine visual detail and spatial relations that
+vision-only encoders capture \cite{mmvp,cambrian,thinkingspace}. Linear probes on frozen hidden states are a standard way to test what a network
+represents \cite{probes}. We use one for a practical reason: in our flights the VLM's hidden state
 separates hazards from clear views much better than its own yes/no answer does (\cref{sec:frames}).
