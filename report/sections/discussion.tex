@@ -27,7 +27,8 @@ system if a small head, trained on frames from the deployment loop, replaces its
 frames, like \cref{tab:frames}(a), overstates how useful the raw answer is in the loop.
 
 % ids: detectors, gate.val_auroc
-\paragraph{Negative results} The raw VLM answer is not usable in flight. Open-vocabulary detectors fail for a
+\paragraph{Negative results} Read directly, the VLM's yes/no answer was less dependable in flight than on saved
+frames, which is why we read it through the probe. Object detectors told the hazard names fail for a
 structural reason: to call a box near they need a distance, and the only distance available at runtime is the depth
 estimate that just failed; without it they flag almost every clear frame. The variance of the depth estimate, a
 common uncertainty signal, ranks depth errors below chance (AUROC 0.425), so a learned gate is needed even for the
@@ -44,13 +45,13 @@ simpler question of when depth is wrong.
   asking stops paying.
 \item \textbf{Model size.} The slow system is the 8B model, which answers in a median of 91\,ms on our GPU. It
   is not an on-board model; the 2B, which is closer to one, found only 0.48 of depth's misses.
-\item \textbf{Small counts and run-to-run variance.} Each test policy was flown on 100 courses once, and two
-  identical validation runs gave the gate 7 and 10 crashes of 40. Differences of a few flights are within this noise.
-\item \textbf{Two test blocks.} After the first test we used its 100 courses to choose the controller changes
-  (\cref{sec:followup}); only the second, fresh block is held out for the final system.
-\item \textbf{Gate data.} The gate was trained on an earlier frame bank of straight runs past one obstacle, not on
-  flight frames, and its label is depth error, not the flight outcome.
-\item \textbf{Controller.} Crashes during descents are out of reach of any forward-looking trigger, and the
-  remaining lost flights turn back and forth near the goal between avoiding and approaching it.
-\item \textbf{Baselines.} A hand-tuned threshold on the depth estimate was not flown on the final test.
+\item \textbf{Small counts and run-to-run variance.} Each test policy was flown on 100 courses once, and the
+  renders, and possibly the VLM, differ slightly between runs of the same course, so differences of a few flights
+  are within noise.
+\item \textbf{Controller.} The controller is a set of hand-written rules. Depth steers it around what depth can
+  see, but after a VLM ``yes'' it has no position for the obstacle: the answer is only yes or no, and depth did not
+  see it. The evasion is therefore a fixed manoeuvre (climb, bypass, descend), not a path planned around the
+  obstacle. The forward camera does not see what lies ahead at cruise height until a descent ends, so obstacles that
+  enter the path during a descent are out of reach of any forward-looking trigger, and the remaining lost flights
+  turn back and forth near the goal between avoiding and approaching it.
 \end{enumerate}

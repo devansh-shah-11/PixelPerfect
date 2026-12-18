@@ -1,0 +1,5 @@
+policy,never_asks,entered_descent,entered_turn,not_asked,vlm_said_no,yes_still_crashed,scenery,total
+never,61,0,0,0,0,0,2,63
+gate,0,3,0,4,2,0,0,9
+always,0,1,2,0,3,4,0,10
+oracle,0,2,0,0,2,1,0,5

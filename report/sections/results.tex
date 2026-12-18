@@ -7,77 +7,27 @@
 \label{sec:frames}
 
 % ids: bench.frames, bench.family_recall, bench.VLM 2B, bench.VLM 8B, bench.depth + VLM 8B
-\Cref{tab:frames}(a) scores each system on the same 1773 saved frames from training flights of the frame bank
-(657 positive, where the nearest true surface in the corridor is within 8\,m; 1116 negative, where nothing is
-within 30\,m). Depth alone finds 0.26 of the positives with no false alarms. It misses 489 of the 657, and the
-misses are the obstacle types we care about: its recall is 0.00 on the ball, glass, the pole and both wires, and
-1.00 on buildings and walls. The 8B model finds 0.80 of the frames that depth missed (by type: wire 1\,cm 0.87, wire
-3\,cm 0.84, glass 0.87, pole 0.85), the 2B only 0.48. Depth followed by the 8B reaches recall 0.85 at a false-alarm
-rate of 0.14, for a median of 106\,ms per frame on our GPU. This is why the 8B is the slow system in all flights
-below.
-
-\begin{table*}[t]
-\centering
-\caption{What each part can see. (a) Frame bank, 1773 saved training frames (657 positive: true surface within
-8\,m; 1116 negative: nothing within 30\,m). The VLM cut is chosen on validation frames. ``Depth's misses'': recall on
-the 489 positives that depth alone misses. Recall interval: 95\%, resampling whole flights. (b) Frames from flights
-on training courses where the depth estimate called the corridor clear. AUROC, and recall at a false-alarm rate of
-0.15; 5-fold cross-validation grouped by course. The first probe was trained on 60 training courses (3430 frames, 368
-positive), the retrained probe on 180 (19974 frames, 2153 positive).}
-\label{tab:frames}
-\footnotesize
-\begin{minipage}[t]{0.58\textwidth}
-\centering
-\textbf{(a)} Obstacle within 8\,m, frame bank\\[2pt]
-\setlength{\tabcolsep}{3.5pt}
-\resizebox{\linewidth}{!}{%
-\begin{tabular}{@{}lccccc@{}}
-\toprule
-System & Recall [95\% CI] & False al. & AUROC & Depth's misses & ms (med.) \\
-\midrule
-Depth only        & 0.26 [0.18, 0.33] & 0.00 & 0.73 & --   & 15 \\   % bench.depth only
-VLM 2B            & 0.47 [0.40, 0.54] & 0.09 & 0.76 & 0.48 & 76 \\   % bench.VLM 2B
-VLM 8B            & 0.67 [0.60, 0.73] & 0.14 & 0.79 & 0.80 & 91 \\   % bench.VLM 8B
-Depth + VLM 2B    & 0.61 [0.55, 0.67] & 0.09 & n/a  & --   & 91 \\   % bench.depth + VLM 2B
-Depth + VLM 8B    & \textbf{0.85} [0.81, 0.89] & 0.14 & n/a & -- & 106 \\ % bench.depth + VLM 8B
-\bottomrule
-\end{tabular}}
-\end{minipage}\hfill
-\begin{minipage}[t]{0.40\textwidth}
-\centering
-\textbf{(b)} Flight frames that depth missed\\[2pt]
-\setlength{\tabcolsep}{3.5pt}
-\resizebox{\linewidth}{!}{%
-\begin{tabular}{@{}lcccc@{}}
-\toprule
- & \multicolumn{2}{c}{First probe data} & \multicolumn{2}{c}{Retrained probe data} \\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}
-Scorer & AUROC & Recall & AUROC & Recall \\
-\midrule
-Raw 8B yes/no score & 0.612 & 0.29 & 0.617 & 0.32 \\   % probe_v4.depth_missed, probe_v5.depth_missed
-Camera height only  & 0.673 & 0.38 & 0.690 & 0.45 \\
-Linear probe        & \textbf{0.913} & \textbf{0.82} & \textbf{0.964} & \textbf{0.93} \\
-\bottomrule
-\end{tabular}}
-\end{minipage}
-\end{table*}
+\Cref{tab:frames}(a) scores each system on the same saved frames from training flights. Depth alone raises no
+false alarms but misses most positives, and the misses are the obstacle types we care about: its recall is 0.00 on
+the ball, glass, the pole and both wires, and 1.00 on buildings and walls. The 8B finds most of what depth missed,
+including 0.87 of the 1\,cm wire frames and 0.84 of the 3\,cm ones; the 2B finds fewer than half. Depth followed
+by the 8B has the highest recall, which is why the 8B is the slow system in all flights below.
 
 % ids: data1.always.yes_at_clear, data1.always.yes_at_hazard, probe_v4.depth_missed, probe_v5.depth_missed,
 %      probe_v5.leave_pose_out, probe_v5.wires
 The saved-frame result does not carry over to the raw answer in flight. On flights over training courses that ask
-at every opportunity, the 8B said ``yes'' to 0.80 of calls with nothing within 30\,m (945 of 1188) and to 0.82 of
-calls with a hazard within 8\,m (131 of 159): its answer is close to a constant. \Cref{tab:frames}(b) shows that the
-information is still inside the model. On flight frames where the depth estimate called the corridor clear, the
-8B's own yes/no score ranks hazards with AUROC 0.612, below a scorer that sees only the camera height (0.673). A
-linear probe on the hidden state of the same forward pass reaches 0.913, with recall 0.82 at a false-alarm rate of
-0.15. Retrained on 180 training courses, the probe reaches 0.964 and recall 0.93, against 0.617 for the raw score
-and 0.690 for height. Holding out one start pose at a time lowers it to 0.887 and recall 0.75. Wires stay the
-hardest case: at the same false-alarm rate the retrained probe finds 0.72 of 1\,cm wire frames ($n=18$) and 0.55 of
-3\,cm wire frames ($n=22$), against 0.98 for glass ($n=182$); the raw score finds 0.22, 0.27 and 0.43.
+at every opportunity, the 8B said ``yes'' to 80\% of calls with nothing within 30\,m and to 82\% of calls with a
+hazard within 8\,m: its answer is close to a constant. \Cref{tab:frames}(b) shows that the information is still
+inside the model. On flight frames that the depth estimate called clear, the 8B's own yes/no score ranks hazards
+worse than camera height alone, while a linear probe on the same forward pass ranks them well, and better again
+once retrained on 180 courses. Holding out one start pose at a time lowers the retrained probe to AUROC 0.887 and
+recall 0.75, so it does less well on places it has not seen. Wires remain the hardest case for the probe too. At
+the same false-alarm rate it finds 72\% of the 1\,cm wire frames and 55\% of the 3\,cm ones, against 98\% of the
+glass frames. The raw score finds 22\%, 27\% and 43\% of the same three groups.
 
 % ids: detectors, gate.val_auroc
-Two further results on saved frames. Open-vocabulary detectors (YOLO-World v8l, YOLOE-26) asked for the hazard
-classes are not a usable slow system. If a box counts only when the depth model places it within 8, 15 or 30\,m,
+Two further results on saved frames. Object detectors that are told the hazard names in text (YOLO-World v8l,
+YOLOE-26) are not a usable slow system. If a box counts only when the depth model places it within 8, 15 or 30\,m,
 they find 0.01 to 0.13 of the hazards; without that limit they flag 0.97 to 1.00 of the clear frames; their AUROC
 is 0.26 to 0.56. The gate, scored offline on validation frames of the frame bank for ``the depth estimate is wrong
 at 8\,m'', reaches AUROC 0.829 [0.753, 0.906]. The variance of the depth estimate in the corridor, a common
@@ -180,6 +130,17 @@ and the drone still crashed (\cref{fig:causes}).
 \definecolor{cProbe}{HTML}{D55E00}
 \definecolor{cYes}{HTML}{009E73}
 \definecolor{cScen}{HTML}{CC79A7}
+\paragraph{Wires dominate} Of the 63 \pol{never} crashes, 48 are into a 1\,cm or 3\,cm wire (27 and 21) and 7
+into glass. Of the gate's 9 crashes, 8 are wires; all 5 of the oracle's are wires. \pol{always} is the exception:
+4 of its 10 crashes are wires and 3 are the featureless wall.
+
+\paragraph{Mechanisms} Of the gate's 9 crashes, 3 came from a wire or box that entered the path while the drone
+descended back to cruise height, 4 were wires on the path for at least 1\,s with no question asked, and 2 were
+wires the probe called clear. The oracle's 5 split into 2 entered during a descent, 2 ``no'' answers and 1 ``yes''
+that came too late. Of \pol{always}'s 10, 3 entered by a descent or turn, 3 were ``no'' answers and 4 were ``yes''
+answers after which the evasion still failed. Every \pol{never} crash but 2 (map scenery) was an obstacle it never
+asked about.
+
 \begin{figure}[t]
 \centering
 \pgfplotstableread[col sep=comma]{figures/crash_causes_test2.csv}\tabcauses
@@ -210,72 +171,3 @@ and the drone still crashed (\cref{fig:causes}).
 Totals: \pol{never} 63, \pol{gate} 9, \pol{always} 10, \pol{oracle} 5.}
 \label{fig:causes}
 \end{figure}
-
-\paragraph{Wires dominate} Of the 63 \pol{never} crashes, 48 are into a 1\,cm or 3\,cm wire (27 and 21) and 7
-into glass. Of the gate's 9 crashes, 8 are wires; all 5 of the oracle's are wires. \pol{always} is the exception:
-4 of its 10 crashes are wires and 3 are the featureless wall.
-
-\paragraph{Mechanisms} Of the gate's 9 crashes, 3 came from a wire or box that entered the path while the drone
-descended back to cruise height, 4 were wires on the path for at least 1\,s with no question asked, and 2 were
-wires the probe called clear. The oracle's 5 split into 2 entered during a descent, 2 ``no'' answers and 1 ``yes''
-that came too late. Of \pol{always}'s 10, 3 entered by a descent or turn, 3 were ``no'' answers and 4 were ``yes''
-answers after which the evasion still failed. Every \pol{never} crash but 2 (map scenery) was an obstacle it never
-asked about.
-
-\subsection{First test block and development courses}
-\label{sec:followup}
-
-% ids: test.{never,gate,always,oracle}.{crashes,lost,calls_per_flight}, dev.first_vs_bypass.*,
-%      dev_bypass.*, dev_fixes.*, dev.bypass_vs_fixes.*, dev.cut_vs_bypass.gate, dev.fixes.look_calls,
-%      test.cause.*.far_warning_bypass, test.yes_beyond_17m
-The final system is the second one we tested. The first, with the first probe and a 17\,m bypass, was flown once on
-a first block of 100 test courses (\cref{tab:dev}). There the gate crashed on 29 courses at 13.5 calls per flight,
-\pol{always} on 16 at 24.8, the oracle on 14 at 2.9 and \pol{never} on 61. Its crashes pointed at the controller:
-419 of 763 ``yes'' answers of the gate and \pol{always} came while the hazard was farther than the 17\,m bypass, so
-the evasion ended before the obstacle (6 crashes each). We then reused those 100 courses as development courses,
-so they are not held out for anything that follows.
-
-On these courses, the retrained probe with a 30\,m bypass cut the gate's crashes from 29 to 14 (20 courses only the
-first system crashed, 5 only the new one, $p = 0.004$) and the oracle's from 14 to 2 ($p < 0.001$); \pol{always}
-went from 16 to 10 ($p = 0.286$). A lower probe cut did not help the gate (16 against 14 crashes, $p = 0.804$). The
-flight logs then showed three controller failures, which led to the three rules of \cref{sec:controller}: lost
-flights that descended in front of the building they had just climbed over, evasions that gave up at the edge of
-the mission area, and wires that came into view only after a descent. With those rules, counting crashed and lost
-flights together, the gate's failures fell from 22 to 13 (13 against 4, $p = 0.049$) and \pol{always}'s from 22 to
-13 ($p = 0.108$), at unchanged call rates. The question after a descent was asked 175 times in these runs, with a
-placed obstacle within 8\,m only 5 times. Flights in two runs of the same courses are not identical, because the
-renders, and possibly the VLM, differ slightly between runs; the paired tests, not single flights, are the evidence.
-
-\begin{table}[t]
-\centering
-\caption{The same 100 courses (first test block, later development courses), crashed and lost flights per policy,
-and calls per flight in parentheses. Row 1 is the first system, flown once as a test; rows 2 and 3 are development
-runs.}
-\label{tab:dev}
-\footnotesize
-\setlength{\tabcolsep}{3pt}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}lccc@{}}
-\toprule
-System & \pol{gate} & \pol{always} & \pol{oracle} \\
-\midrule
-First probe, 17\,m bypass        & 29 / 8 (13.5) & 16 / 17 (24.8) & 14 / 2 (2.9) \\  % test.*
-Retrained probe, 30\,m bypass    & 14 / 8 (18.0) & 10 / 12 (30.1) & 2 / 3 (2.6)  \\  % dev_bypass.*
-+ three controller rules         & 9 / 4 (17.1)  & 6 / 7 (31.0)   & --           \\  % dev_fixes.*
-\bottomrule
-\end{tabular}}
-\end{table}
-
-\subsection{Gate labels, with a surrogate VLM}
-\label{sec:surrogate}
-
-% ids: surrogate.setup, surrogate.offline, surrogate.flights
-An earlier ablation asked what the gate should be trained to predict: that the depth estimate is wrong, or that
-asking at this frame would have avoided a crash (the drone crashes when it does not ask, and does not crash when it
-asks at this frame). It used a \emph{surrogate VLM}, a random answerer with recall 0.80 and false-alarm rate 0.14,
-on an older course layout: straight 40\,m courses with one obstacle each, 60 validation courses per policy.
-Offline, the gate trained on the outcome label ranked worth-asking frames with AUROC 0.857 [0.809, 0.900], against
-0.717 [0.651, 0.778] for the gate trained on the depth-error label. In flight with the surrogate VLM the advantage
-did not show: at their 10\% setting the depth-error gate crashed at a rate of 0.08 and the outcome gate at 0.12,
-against 0.07 for asking at random (probability 0.10 per frame, then the cooldown), 0.03 for \pol{always}, 0.48 for \pol{never} and 0.00 for the
-oracle. These surrogate-VLM numbers are not comparable with the test results above.

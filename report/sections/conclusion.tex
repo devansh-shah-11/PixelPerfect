@@ -7,8 +7,7 @@ A fast depth model misses thin and transparent obstacles, and a VLM asked one qu
 catch many of them, if it is asked at the right moment and its answer can be acted on. On 100 fresh held-out test
 courses a learned gate cut crashes from 63 to 9 and matched asking at every opportunity (10 crashes) with 17.1
 instead of 28.6 questions per flight. An oracle reached 5 crashes at 2.6 questions, so better timing can still pay.
-A frozen VLM's own yes/no answer was nearly useless in flight, while a linear probe on its hidden state was not, and
-simple controller rules found on development courses mattered as much as the perception.
+A frozen VLM's own yes/no answer was less reliable in flight than a linear probe on its hidden state.
 
 \subsection*{Future work}
 First, train the gate on flight frames and on whether asking would have changed the outcome of the flight, using
