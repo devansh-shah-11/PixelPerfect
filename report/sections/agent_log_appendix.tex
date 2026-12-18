@@ -9,7 +9,7 @@
 laptops and in shells on the NYU HPC clusters. Our project plan was also drafted with AI assistants and is treated
 as agent output. A rules file in the repository (\texttt{CLAUDE.md}) bound every session: no ground truth at run
 time in the controller, gate or policies; seed lists frozen and split by seed; test seeds used once; results from
-the simulated (surrogate) VLM labelled as such; no commit, push or cluster job without the member's explicit
+the simulated (surrogate) VLM labelled as such; no commit, push or cluster job without our explicit
 approval; and every decision, failure and correction recorded in a session log.
 
 \textbf{What the agent did.} It wrote code for the simulator backends (Project AirSim and a raycast
@@ -20,7 +20,7 @@ analysis scripts that read our result files, and first drafts of documentation.
 \textbf{What we did.} We chose the research question and made every design decision in the plan's decision log:
 the label definitions, the safety distance, the course difficulty, the start poses, the probe's cut, when to freeze
 settings and when to fly the test. We ran every cluster job ourselves. We looked at images, sheets and flight videos, reviewed the agent's analyses against the raw
-files, and approved each commit.
+files, and decided what was committed.
 
 \subsection*{B. Where the agent failed}
 
@@ -42,7 +42,7 @@ files, and approved each commit.
   drone out of the area.
 \item \emph{Controller--judge mismatch}: the probe says ``yes'' to hazards up to about 30\,m ahead, but the
   bypass after a climb was 15\,m, so the drone climbed over, came back down early and hit the obstacle it had been
-  warned about: 6 of the gate's 29 crashes in the first test run. The agent first blamed ``gate timing''; a member
+  warned about: 6 of the gate's 29 crashes in the first test run. The agent first blamed ``gate timing''; we
   questioned it and a check of the logs showed the mismatch.
 \item \emph{Evaluation code}: the rule that decides whether a VLM passes accepted a variant with recall
   0.61 without checking its false-alarm rate (0.66).
@@ -62,7 +62,7 @@ files, and approved each commit.
   0/31'' looked like 31 tests when it was 2 flights; it also scored glass with no ground truth. We caught this only by
   looking at the image sheets.
 \item \emph{Fixes tuned to the data}: it repeatedly proposed fixes fitted to the flights in front of
-  it (a cap on climb height, holding height after a climb, dropping two start poses). A member rejected each as
+  it (a cap on climb height, holding height after a climb, dropping two start poses). We rejected each as
   hard-coding, and the data contradicted the last one: the pose it wanted to drop had the most scenery crashes. Its
   pose choice also silently dropped every pose with map objects in the area, reversing a decision taken that morning.
 \item \emph{Conclusions from one run}: it reported ``gate matches always-ask'' from a single validation run;
@@ -71,8 +71,6 @@ files, and approved each commit.
 
 \textbf{Things it stated confidently that were false.}
 \begin{itemize}
-\item That no drone system used a learned trigger to call a slower model. A member's own arXiv search found
-  CoDrone (arXiv 2512.19083). The agent had also labelled two uncertainty-triggered systems as ``learned''.
 \item That the corridor ground truth misses thin wires. Recomputing it matched every logged value; the drone
   had turned or descended into the wires after an evasion. It also said the VLM delay was dangerous because the
   drone keeps flying; the drone hovers while it waits.
@@ -87,13 +85,6 @@ files, and approved each commit.
 \item Small factual errors: an attribute name that does not exist
   (\texttt{feature\_names} for \texttt{names}) and a test count reported as 160 when it was 154.
 \end{itemize}
-
-\textbf{Process failures.} It made four commits nobody asked for (undone) and deleted two local files before
-checking whether the folder was under version control. It gave shell commands with placeholders such as
-\texttt{<cut>}, which a member ran literally (job 44377). One member ran the final test
-configuration on a second cluster after another member had already flown it; the agent had asked the member to
-check with the team, but did not look in the repository for an existing test result first, so the same test seeds
-were flown twice. That second run was not used for any decision or result.
 
 \subsection*{C. What we did by hand, and how we know the system works}
 
@@ -125,6 +116,12 @@ test block as a development set once its crashes had guided controller changes.
 \item \emph{Test discipline.} Settings were frozen before testing. Because the first test block's crashes were
   used to fix the controller, we stopped calling it a test set and flew a fresh block of 100 courses once for the
   final result.
+\item \emph{Watching the flights.} For every run we watched flight videos ourselves (camera view, estimated and
+  true depth, a top view of the track, and each VLM answer) to check that the drone did what the logs said. When a
+  flight went wrong, we read its per-flight JSON logs step by step to find the cause.
+\item \emph{Controller edge cases.} We checked the controller's edge cases by hand, for example several obstacles
+  in a row: we noticed that a fixed hold after an evasion ignores the next obstacle, and the hold was
+  changed to depend on the obstacle's distance.
 \item \emph{Regression tests.} The code bugs in Section~B were fixed with tests that fail without the fix. The suite grew to 276 passing tests.
 \end{itemize}
 

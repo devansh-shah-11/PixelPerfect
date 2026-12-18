@@ -5,7 +5,7 @@
 A small drone that flies in the city has to decide several times a second whether to keep going. The
 perception that can keep up with that rate is a monocular depth model such as Depth Anything V2-Small \cite{depthanythingv2},
 which takes 14.8\,ms per frame on our GPU. It handles walls and buildings, but it does not see the obstacles that end flights at low altitude: like thin wires, thin poles, and glass. In our simulated courses the
-drone crashes on 63 of 100 held-out test courses when it is given the estimated depth; 48 of those 63 crashes are wires. The failures come from perception, not from control.
+drone crashes on 63 of 100 held-out test courses when it is given the estimated depth; most crashes are wires. The failures come from perception, not from control.
 
 A vision-language model (VLM) looks at the same image and does notice the wire or the pane of glass. However, it is
 too slow to consult on every frame, and in flight that is a physical cost rather than a compute bill: while the

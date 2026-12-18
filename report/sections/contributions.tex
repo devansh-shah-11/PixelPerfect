@@ -5,19 +5,17 @@
 Agent Log appendix, which is written separately.
 
 % DRAFT written from AGENT_LOG.md and git history; each member must read, correct and approve their own paragraph.
-\paragraph{Devansh Shah} Set up Project AirSim on the HPC and designed the city courses and start poses used in
-all flights. Benchmarked the 2B, 8B and quantized VLMs on saved frames, and built the linear probe on the frozen 8B
-after its raw answer proved unreliable in flight, including the label fix for the camera-height confound and the
-retrained probe. Wrote the VLM-triggered evasion in the controller, ran the development and final test sweeps, and
-traced the remaining crashes to their causes, which led to the longer bypass and the three controller rules.
+\paragraph{Devansh Shah} Set up Project AirSim on the HPC and generated the city courses for all flights. Showed
+that the 8B VLM's raw answer said ``yes'' as often on clear paths as at hazards, and replaced it with a linear probe
+on its hidden state, fixing a camera-height label confound. Ran the final test sweeps and traced crashes to their
+causes, made the final controller fixes.
 
-\paragraph{Parva Patel} Built the frame-bank pipeline on the depth side: the Depth Anything V2 wrapper, corridor
-statistics and clean ground-truth distances from segmentation. For the gate, added temporal features, alternative
-labels and replay labels from forked flights, and ran closed-loop gate sweeps against random ands
-threshold baselines. Scanned the start poses for map scenery, tested object detectors (YOLOE, YOLO-World and
-Ultralytics' hosted VLM) as a cheaper slow system, added the height-only baseline and per-type recall to the probe.
+\paragraph{Parva Patel} Built the depth side of the frame-bank pipeline: the Depth Anything V2 wrapper, corridor
+statistics and ground-truth distances from segmentation. For the gate, added temporal features, alternative and
+replay labels, and ran closed-loop sweeps against random and threshold baselines. Tested open-vocabulary detectors
+(YOLOE, YOLO-World) as a cheaper slow system.
 
 \paragraph{Sarvesh Bodke} Wrote the Qwen3-VL judge with the path overlay and crop the VLM sees, measured its latency
-on the A100 and ran the first accuracy evaluation of the 2B and 8B on saved frames. Also wrote the first version of
-the closed-loop code (episode runner, sweeps, metrics, policies, scenario generator and the scenery collision check)
-and connected the learned gate to it.
+on the A100 and ran the first accuracy evaluation of the 2B and 8B. Built the closed-loop framework that every
+flight runs on (episode runner, sweeps, metrics, policy interface and scenario generator) and connected the
+learned gate to it.
