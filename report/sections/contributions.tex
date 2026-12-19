@@ -1,7 +1,21 @@
 % Track and individual contributions (course requirement). Each member writes their own paragraph.
-\section*{Track and individual contributions}
-\textbf{Track:} Agent. \todo{one sentence on how AI coding agents were used, pointing to \cref{app:agent-log}.}
+\section*{Track and Individual Contributions}
 
-\paragraph{Devansh Shah (A: simulator and flights).} \todo{own paragraph.}
-\paragraph{Parva Patel (B: fast stack and gate).} \todo{own paragraph.}
-\paragraph{Sarvesh Bodke (C: VLM and evaluation).} \todo{own paragraph.}
+\textbf{Track:} Agent. How we used AI coding agents, what they got wrong and how we caught it is recorded in the
+Agent Log appendix, which is written separately.
+
+% DRAFT written from AGENT_LOG.md and git history; each member must read, correct and approve their own paragraph.
+\paragraph{Devansh Shah} Set up Project AirSim on the HPC and generated the city courses for all flights. Showed
+that the 8B VLM's raw answer said ``yes'' as often on clear paths as at hazards, and replaced it with a linear probe
+on its hidden state, fixing a camera-height label confound. Ran the final test sweeps and traced crashes to their
+causes, made the final controller fixes.
+
+\paragraph{Parva Patel} Built the depth side of the frame-bank pipeline: the Depth Anything V2 wrapper, corridor
+statistics and ground-truth distances from segmentation. For the gate, added temporal features, alternative and
+replay labels, and ran closed-loop sweeps against random and threshold baselines. Tested open-vocabulary detectors
+(YOLOE, YOLO-World) as a cheaper slow system.
+
+\paragraph{Sarvesh Bodke} Wrote the Qwen3-VL judge with the path overlay and crop the VLM sees, measured its latency
+on the A100 and ran the first accuracy evaluation of the 2B and 8B. Built the closed-loop framework that every
+flight runs on (episode runner, sweeps, metrics, policy interface and scenario generator) and connected the
+learned gate to it.

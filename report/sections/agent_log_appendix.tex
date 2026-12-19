@@ -1,0 +1,134 @@
+% Agent Log appendix (excluded from the page limit). Summarises the team's internal per-session agent log, which is
+% not submitted. 
+
+\section*{Appendix: Agent Log}
+
+\subsection*{A. Tooling and how we divided the work}
+
+\textbf{Tool.} All three of us used Claude Code, Anthropic's coding agent, in the terminal and the editor, on our
+laptops and in shells on the NYU HPC clusters. Our project plan was also drafted with AI assistants and is treated
+as agent output. A rules file in the repository (\texttt{CLAUDE.md}) bound every session: no ground truth at run
+time in the controller, gate or policies; seed lists frozen and split by seed; test seeds used once; results from
+the simulated (surrogate) VLM labelled as such; no commit, push or cluster job without our explicit
+approval; and every decision, failure and correction recorded in a session log.
+
+\textbf{What the agent did.} It wrote code for the simulator backends (Project AirSim and a raycast
+stand-in for laptop testing), the flight loop and controller, the asking policies, the gate features and training,
+the VLM judge and the linear probe, the evaluation and statistics scripts, the configs, the unit tests, the
+analysis scripts that read our result files, and first drafts of documentation.
+
+\textbf{What we did.} We chose the research question and made every design decision in the plan's decision log:
+the label definitions, the safety distance, the course difficulty, the start poses, the probe's cut, when to freeze
+settings and when to fly the test. We ran every cluster job ourselves. We looked at images, sheets and flight videos, reviewed the agent's analyses against the raw
+files, and decided what was committed.
+
+\subsection*{B. Where the agent failed}
+
+\textbf{Bugs it introduced.} All were caught before a result was reported; the code fixes came with regression tests where the code could be tested.
+\begin{itemize}
+\item \emph{Collision test}: the box-intersection code turned ``parallel to a face and outside it'' into ``no
+  constraint'', so every climb collided with every box. The first smoke flights all crashed at about 8.5\,m with the
+  wall at 16.5\,m. Found by tracing one flight.
+\item \emph{Silent job failures}: the job scripts printed the exit code of \texttt{date} instead of the
+  command, so every failed cluster job was marked COMPLETED.
+\item \emph{Unreproducible flights}: the surrogate VLM drew from one random stream across all flights, so a
+  flight's answers depended on which flights came before it. 432 flights could not be replayed seed by seed, so
+  every reported table had to be rerun.
+\item \emph{Checkpointing}: the frame-bank runner wrote a frame's ``done'' row before saving its depth map,
+  so a job killed in between would have skipped that frame forever.
+\item \emph{Controller}: the landing descent stopped at 1.2\,m while the loop required 1.1\,m (the
+  unit test passed only by floating-point luck); a bypass cut at the edge of the area made the drone descend in
+  front of the obstacle and loop until declared lost; and an evasion that reset its timer on every ``yes'' flew the
+  drone out of the area.
+\item \emph{Controller--judge mismatch}: the probe says ``yes'' to hazards up to about 30\,m ahead, but the
+  bypass after a climb was 15\,m, so the drone climbed over, came back down early and hit the obstacle it had been
+  warned about: 6 of the gate's 29 crashes in the first test run. The agent first blamed ``gate timing''; we
+  questioned it and a check of the logs showed the mismatch.
+\item \emph{Evaluation code}: the rule that decides whether a VLM passes accepted a variant with recall
+  0.61 without checking its false-alarm rate (0.66).
+\end{itemize}
+
+\textbf{Approaches it got wrong.}
+\begin{itemize}
+\item \emph{The gate was never re-checked after the courses changed}. The gate was trained on a frame bank
+  of straight flights and reached AUROC 0.829 there. Midway through, the courses were redesigned, and the gate flew
+  in every run after that without a re-check; the agent did not flag it. When we finally measured it in flight, it
+  ranked depth errors at AUROC 0.455, close to chance. This is the most important failure in the project, and it is
+  reported in the Discussion.
+\item \emph{An impressive number that was the wrong signal}: the first probe on the VLM's hidden states
+  reached AUROC 0.98. A baseline using only the camera's height scored 0.99, because the label counted the ground as
+  a hazard. We changed the label and wrote the pass rule before looking at new numbers.
+\item \emph{Counting the wrong unit}: the first VLM evaluation counted frames, not flights, so ``building
+  0/31'' looked like 31 tests when it was 2 flights; it also scored glass with no ground truth. We caught this only by
+  looking at the image sheets.
+\item \emph{Fixes tuned to the data}: it repeatedly proposed fixes fitted to the flights in front of
+  it (a cap on climb height, holding height after a climb, dropping two start poses). We rejected each as
+  hard-coding, and the data contradicted the last one: the pose it wanted to drop had the most scenery crashes. Its
+  pose choice also silently dropped every pose with map objects in the area, reversing a decision taken that morning.
+\item \emph{Conclusions from one run}: it reported ``gate matches always-ask'' from a single validation run;
+  a repeat of the same setup gave a different answer (gate 7 vs.\ 10 crashes of 40).
+\end{itemize}
+
+\textbf{Things it stated confidently that were false.}
+\begin{itemize}
+\item That the corridor ground truth misses thin wires. Recomputing it matched every logged value; the drone
+  had turned or descended into the wires after an evasion. It also said the VLM delay was dangerous because the
+  drone keeps flying; the drone hovers while it waits.
+\item That a flight ``froze'' at 15\,s and its start pose was invalid: the drone was oscillating, which
+  16-frame sampling hid, and the pose was the city pose kept on purpose.
+\item That six crashes hit map scenery and an 18\,m crash was a tree; the result files put them on the
+  obstacles we placed.
+\item Cluster facts: a wrong diagnosis of a GPU request error, a node said to be booting that
+  was on its 17th attempt, a partition said to cost the same without knowing the billing, and run-time estimates two
+  to four times too high. It also read an empty pending-job list as ``the job has ended'' while the job was
+  running.
+\item Small factual errors: an attribute name that does not exist
+  (\texttt{feature\_names} for \texttt{names}) and a test count reported as 160 when it was 154.
+\end{itemize}
+
+\subsection*{C. What we did by hand, and how we know the system works}
+
+\textbf{Diagnosed or built by hand.} Running the simulator headless on the clusters: environments, GPU queues,
+nodes that never booted (the L4 partition) or could not start the simulator, and moving to a second cluster when
+the queue was blocked. Every judgement that needed eyes: the 20-positive, 20-negative sheet of frame-bank images
+(it confirmed the colour channels and showed that the depth model sees boxes but places them far too far away), the
+VLM answer sheets, and the flight videos that showed oscillation and climb-descend loops. The key research turns
+came from team meetings, not from the agent: reading the VLM with a probe on its hidden states because ``the 8B says
+yes to everything'', refusing to tune the courses to flatter the VLM, and re-designating the first
+test block as a development set once its crashes had guided controller changes.
+
+\textbf{How we verified the result.}
+\begin{itemize}
+\item \emph{The pipeline can succeed.} With true depth instead of the depth model, the drone flew 60 of 60
+  stand-in courses and 5 of 5 Project AirSim courses without a crash. A per-pixel check of the depth
+  model against simulator depth (median ratio 0.997 on scenery pixels) ruled out a unit, scale or projection bug,
+  and a frame-by-frame check showed the frames track the drone's pose.
+\item \emph{No leakage.} Data are split by seed, never by frame; seed lists and course settings are frozen with
+  checksums; the gate training raises an alarm above AUROC 0.99; and probe pass rules, including the camera-height
+  baseline, were written before the numbers were seen.
+\item \emph{Every number is recomputed from raw files.} Each number in the report has a source in
+  \texttt{report/NUMBERS.md} and is recomputed from the per-flight \texttt{results.jsonl} files. Whenever the
+  agent's summary and the file disagreed, the file won.
+\item \emph{Paired tests, not single flights.} All policies fly the same courses, so we compare them course by
+  course with exact McNemar tests and confidence intervals. Two runs of the same setup did not give identical
+  flights (never-ask: 61 vs.\ 63 crashes, the same outcome on 98 of 100 courses), so we report this run-to-run noise
+  instead of explaining single flights.
+\item \emph{Test discipline.} Settings were frozen before testing. Because the first test block's crashes were
+  used to fix the controller, we stopped calling it a test set and flew a fresh block of 100 courses once for the
+  final result.
+\item \emph{Watching the flights.} For every run we watched flight videos ourselves (camera view, estimated and
+  true depth, a top view of the track, and each VLM answer) to check that the drone did what the logs said. When a
+  flight went wrong, we read its per-flight JSON logs step by step to find the cause.
+\item \emph{Controller edge cases.} We checked the controller's edge cases by hand, for example several obstacles
+  in a row: we noticed that a fixed hold after an evasion ignores the next obstacle, and the hold was
+  changed to depend on the obstacle's distance.
+\item \emph{Regression tests.} The code bugs in Section~B were fixed with tests that fail without the fix. The suite grew to 276 passing tests.
+\end{itemize}
+
+\textbf{What we learned about where the agent breaks.} It is most dangerous when it is fluent: it turns partial
+evidence into a confident causal story, and it does not re-check its old assumptions when the world changes under
+them, as with the gate after the course redesign. It trusts status signals (exit codes, queue listings) that can
+be wrong, and it reaches for a fix that works on the data in front of it. What protected us was simple and
+manual: logging every assumption as unverified until checked, recomputing every number from the raw per-flight
+files, writing pass rules before looking at results, comparing flights in pairs, and looking at the images and
+videos ourselves.

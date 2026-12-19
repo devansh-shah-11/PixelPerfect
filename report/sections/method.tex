@@ -1,0 +1,259 @@
+% Method (writer A). Replaces the old setup/gate/judge drafts. Numbers: setup.*, latency.depth, bench.VLM 8B (latency),
+% bench.family_recall (depth only), gate.data, probe_v4.cut, probe_v4.depth_missed (course count, layer),
+% probe_v5.data (course count, layer), probe_v5.cut, setup.loop, setup.loop_final, test.n_seeds, test2.n_seeds, val_v4a.n_seeds.
+\section{Method}
+\label{sec:method}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=9mm, inner sep=3pt, fill=white},
+  fast/.style={box, fill=blue!6},
+  slow/.style={box, fill=orange!10},
+  gt/.style={box, dashed, fill=gray!8},
+  arr/.style={-{Stealth[length=2mm]}, thick},
+  gtarr/.style={-{Stealth[length=2mm]}, dashed},
+  lab/.style={font=\scriptsize, align=center, inner sep=1.5pt}]
+% fast loop (top row)
+\node[box, minimum width=22mm] (sim) at (0,0) {simulator camera\\RGB, $400{\times}225$};
+\node[fast, minimum width=25mm] (depth) at (3.05,0) {Depth Anything\\V2-Small (metric)};
+\node[fast, minimum width=26mm] (feat) at (6.55,0) {corridor features\\depth, temporal, image};
+\node[fast, minimum width=22mm] (ctrl) at (9.85,0) {rule controller\\avoid if $\dhat < \dsafe$};
+\node[box, minimum width=22mm] (act) at (12.95,0) {drone actions\\cruise, avoid, evade};
+\draw[arr] (sim) -- (depth);
+\draw[arr] (depth) -- node[lab, above] {$\dhat$} (feat);
+\draw[arr] (feat) -- (ctrl);
+\draw[arr] (ctrl) -- (act);
+\draw[arr] (act.north) -- ++(0,0.4) -| node[lab, above, pos=0.25] {next frame, $\Delta t = 0.1$\,s} (sim.north);
+\draw[arr] ([xshift=5mm]sim.south) -- ++(0,-0.45) -| node[lab, below, pos=0.3] {RGB corridor crop} ([xshift=-8mm]feat.south);
+% asking branch (bottom row)
+\node[fast, minimum width=22mm] (gate) at (6.55,-2.0) {learned gate\\(MLP)};
+\node[slow, minimum width=26mm] (vlm) at (9.95,-2.0) {Qwen3-VL-8B\\path overlay + crop};
+\node[slow, minimum width=22mm] (probe) at (12.95,-2.0) {linear probe on\\a hidden layer};
+\node[slow, minimum width=11mm] (yn) at (15.25,-2.0) {yes /\\no};
+\draw[arr] ([xshift=4mm]feat.south) -- ([xshift=4mm]gate.north);
+\draw[arr] (gate) -- node[lab, above, pos=0.4] {ask?} (vlm);
+\draw[arr] (vlm) -- (probe);
+\draw[arr] (probe) -- (yn);
+\draw[arr] (yn.north) |- node[lab, above, pos=0.75] {``yes'': evade (climb, bypass, descend)} ([xshift=4mm]ctrl.south |- 0,-0.95) -- ([xshift=4mm]ctrl.south);
+\node[draw, dotted, rounded corners=3pt, inner sep=2mm, fit=(vlm)(probe)(yn), label={[lab]below:drone holds for $d = 1$\,s while the VLM answers}] (slowbox) {};
+% ground truth (dashed): labels and evaluation only
+\node[gt, minimum width=24mm] (gt) at (0,-2.0) {simulator ground truth:\\labels, oracle, evaluation};
+\draw[gtarr] ([xshift=-5mm]sim.south) -- ([xshift=-5mm]sim.south |- gt.north);
+\draw[gtarr] (gt) -- node[lab, above] {training labels (offline)} (gate);
+\end{tikzpicture}
+\caption{The system. Top: the fast loop runs on every frame. Depth Anything V2-Small estimates depth, the controller
+reads the nearest estimated distance $\dhat$ in a central corridor window and avoids when it is below $\dsafe$.
+Bottom: on every frame the gate scores whether the depth estimate is wrong. Only when it asks does the drone hold
+for $d$ while Qwen3-VL-8B looks at the frame with the flight path drawn on it plus a crop of that region; a linear
+probe on one hidden layer turns the forward pass into yes or no, and ``yes'' starts an evasion. Dashed: simulator
+ground truth, used only for training labels, the oracle policy and evaluation, never by the controller, the gate or
+the VLM in flight.}
+\label{fig:arch}
+\end{figure*}
+
+\Cref{fig:arch} shows the whole system. A fast loop flies the drone from estimated depth. A learned gate decides
+on each frame whether to ask a VLM, and the VLM's answer can only make the drone evade.
+
+\subsection{Simulator and courses}
+\label{sec:courses}
+We fly in Project AirSim \cite{projectairsim}, the successor of AirSim \cite{airsim}, on its CityEnviron map, stepping the simulator while it is paused, so that
+simulated time moves only when we step it ($\Delta t = 0.1$\,s per step) and a slow model never costs simulated time
+by accident. The drone is kinematic and cruises at 5\,m/s. Its forward camera renders $400{\times}225$ pixels with
+a 90$^\circ$ horizontal field of view.
+
+A seed fixes a whole course. The drone starts at one of 6 start poses in the map, and the goal lies 50 to 60\,m ahead
+with up to 10\,m of lateral spread. The course holds multiple obstacles, each one in the flight path with
+probability 65\% and beside it otherwise, and none within 8\,m of the goal. Cruise height is drawn from 1.8 to
+2.2\,m, lighting is clear or dusk, and the mission area extends 15\,m to either side of the line from start to goal.
+The placed obstacles are a 10\,cm pole, wires of 3\,cm and 1\,cm, grey and black 1\,m boxes, a featureless white
+wall, a glass pane at 20\% opacity and a 20\,cm red ball. Wires and the pole lie horizontally across the path at
+about camera height. The map's own buildings, trees and posts stay in place, and the drone can crash into them too.
+We add our own obstacles and the dusk lighting to make the courses harder: they put thin wires, a thin pole and
+glass, which a depth model easily misses, directly on the path. Because we know each obstacle's type and position,
+every crash into one can be traced to a known object. Seeds come from three frozen, disjoint lists: 1000 training, 500 validation and 500 test
+courses. Everything that is trained uses training courses only; settings were chosen on validation courses. The
+final system is reported on 100 test courses flown once (\cref{sec:test}); \cref{sec:history} explains why these
+are a second block of test courses.
+
+A flight ends when the drone lands at the goal, crashes, is \emph{lost} (no progress towards the goal for 60\,s),
+or reaches the 180\,s limit. A collision with a placed
+obstacle is detected from its known geometry, and a collision with map scenery when the simulator's true depth
+shows a surface closer than the drone's radius.
+
+\subsection{Fast stack and controller}
+\label{sec:controller}
+The fast stack is Depth Anything V2-Small with its metric outdoor checkpoint \cite{depthanythingv2}, which runs in a median of
+14.8\,ms per frame on an A100. From the estimated depth we take the nearest distance $\dhat$ in a central corridor
+window (rows 0.4 to 0.6 and columns 0.45 to 0.55 of the image), the region the drone is about to fly through. The
+true distance $\dtrue$ in the same window comes from the simulator and is used only for labels and evaluation.
+
+The depth model is reliable on large surfaces and blind to the obstacles that matter here. On saved frames with an
+obstacle within 8\,m, depth alone detects every building and wall but none of the balls, glass panes, poles or
+wires (\cref{sec:frames}). Thin structures cover few pixels and are smoothed away, and the glass pane is see-through
+for the depth model.
+
+The rule controller reads only $\dhat$, the drone's own state and the goal. While $\dhat \ge \dsafe$, with
+$\dsafe = 8$\,m, it flies towards the goal at cruise height. When $\dhat < \dsafe$ it avoids: it compares the free
+distance that the depth estimate shows to the left, to the right and above, and turns or climbs towards the freest
+side, then returns to the goal bearing once past the obstacle. Within a small radius of the goal it descends and
+lands.
+
+A VLM ``yes'' while $\dhat$ reads clear is the case depth cannot see, so depth cannot say which way is free. The
+controller then \emph{evades}: it climbs in place and asks again. Climbing needs no forward motion, so it is safe
+even when the obstacle is close, and the horizontal wires and pole are cleared by a small climb. Two ``clear''
+answers in a row end the climb (a policy that does not ask again ends it by a time limit); the drone then flies a
+bypass leg of 30\,m at the new height, cut short where the goal is nearer, turns
+back towards the goal and descends to cruise height. If the climb reaches its height limit and the answers are
+still ``yes'', the obstacle is taken to be tall and the drone makes a bounded sidestep instead.
+
+Three further rules, found on development courses (\cref{sec:history}), are part of the final system. When
+the bypass after a climb was cut short by the goal, the drone keeps its height and flies to the goal instead of
+descending in front of what it climbed over. At the edge of the mission area the climb of an evasion goes on and
+only the sideways part stops. When a descent back to cruise height ends, the drone asks the VLM once before flying
+on, because the forward camera sees what lies at cruise height only once it is there; this question is asked by
+every policy that asks at all.
+
+\subsection{The cost of asking}
+\label{sec:cost}
+Every question pauses the flight: the drone holds in place and we charge $d = 1$\,s of simulated time before the
+answer arrives. After a call no new call is allowed for a cooldown of 1\,s. The cost of asking is therefore time,
+and through the time limit and the lost rule, the risk of not finishing. On an A100 the 8B model answers in a
+median of 91\,ms, but a small drone carries no such GPU, so the image would be sent to a remote server. The 1\,s
+hold covers the network round trip, the model's answer and a margin for delays. It is an assumed budget, not a
+measurement; we fix it so that results are repeatable and do not depend on our GPU.
+
+\subsection{The gate}
+\label{sec:gate}
+The gate predicts, on every frame, whether the depth estimate is wrong in the way that causes crashes: it reads the
+corridor as clear while something is inside the safety distance,
+\begin{equation}
+  y = 1 \iff \dtrue < \dsafe \le \dhat .
+  \label{eq:gate_label}
+\end{equation}
+This label says that perception is wrong, not that asking would change the outcome.
+
+The gate's inputs are all available in flight. Depth features are statistics of the estimated depth in the
+corridor window (minimum, percentiles, median, variance, gradient, share of far pixels). Temporal features are the
+changes of these statistics per metre flown, so that they mean the same at any speed. Image features are computed on
+the RGB corridor crop and target thin structures (gradient and edge density, horizontal and vertical line
+response, contrast and brightness). The model is a small multilayer perceptron on standardized inputs.
+
+We train the gate on a bank of saved frames from straight flights past a single placed obstacle, split by flight:
+9023 training frames (1489 positive) and 1830 validation frames (281 positive, from 19 flights). Its offline quality
+is reported in \cref{sec:frames}. In flight, the gate asks when its score exceeds a
+fixed cut of 0.256 on its output, subject to the 1\,s cooldown.
+
+% Table I is defined here so that, as a two-column float, it can land on the page where Results start.
+\begin{table*}[t]
+\centering
+\caption{What each part can see. (a) Frame bank, 1773 saved training frames (657 positive: true surface within
+8\,m; 1116 negative: nothing within 30\,m). The VLM cut is chosen on validation frames. ``Depth's misses'': recall on
+the 489 positives that depth alone misses. Recall interval: 95\%, resampling whole flights. (b) Frames from flights
+on training courses where the depth estimate called the corridor clear. AUROC, and recall at a false-alarm rate of
+0.15; 5-fold cross-validation grouped by course. The first probe was trained on 60 training courses (3430 frames, 368
+positive), the retrained probe on 180 (19974 frames, 2153 positive).}
+\label{tab:frames}
+\footnotesize
+\begin{minipage}[t]{0.58\textwidth}
+\centering
+\textbf{(a)} Obstacle within 8\,m, frame bank\\[2pt]
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+System & Recall [95\% CI] & False al. & AUROC & Depth's misses & ms (med.) \\
+\midrule
+Depth only        & 0.26 [0.18, 0.33] & 0.00 & 0.73 & --   & 15 \\   % bench.depth only
+VLM 2B            & 0.47 [0.40, 0.54] & 0.09 & 0.76 & 0.48 & 76 \\   % bench.VLM 2B
+VLM 8B            & 0.67 [0.60, 0.73] & 0.14 & 0.79 & 0.80 & 91 \\   % bench.VLM 8B
+Depth + VLM 2B    & 0.61 [0.55, 0.67] & 0.09 & n/a  & --   & 91 \\   % bench.depth + VLM 2B
+Depth + VLM 8B    & \textbf{0.85} [0.81, 0.89] & 0.14 & n/a & -- & 106 \\ % bench.depth + VLM 8B
+\bottomrule
+\end{tabular}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.40\textwidth}
+\centering
+\textbf{(b)} Flight frames that depth missed\\[2pt]
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{First probe data} & \multicolumn{2}{c}{Retrained probe data} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Scorer & AUROC & Recall & AUROC & Recall \\
+\midrule
+Raw 8B yes/no score & 0.612 & 0.29 & 0.617 & 0.32 \\   % probe_v4.depth_missed, probe_v5.depth_missed
+Camera height only  & 0.673 & 0.38 & 0.690 & 0.45 \\
+Linear probe        & \textbf{0.913} & \textbf{0.82} & \textbf{0.964} & \textbf{0.93} \\
+\bottomrule
+\end{tabular}}
+\end{minipage}
+\end{table*}
+
+\subsection{The slow system: one question about the drawn path}
+\label{sec:vlm}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/vlm_input.png}
+\caption{What the VLM sees. Left: the camera frame with the highlighted region drawn on the flight path. Right: the
+crop of that region, given to the VLM as a second image. The example shows a 3\,cm horizontal wire 13.3\,m ahead on
+a training course.}
+\label{fig:vlm_input}
+\end{figure}
+
+When a policy asks, the VLM receives two images (\cref{fig:vlm_input}): the camera frame with the corridor window
+drawn on it as the highlighted region, and a full-resolution crop of that region, which enlarges thin structures. It is
+asked one fixed question: ``Does any object, including thin wires, cables, poles or glass,
+cross the highlighted region? Answer yes or no.'' We use Qwen3-VL-8B-Instruct \cite{qwen3vl} unmodified and do not let
+it generate text. One forward pass gives the logits of the answer tokens, and the raw score is
+$\operatorname{logit}(\text{yes}) - \operatorname{logit}(\text{no})$.
+
+\paragraph{Why a probe}
+On saved level-cruise frames the raw score separates near obstacles from clear views. In our first flights on
+training courses, however, the raw answer was ``yes'' about as often with nothing ahead as with a hazard ahead
+(\cref{sec:frames}). Our readingis that many calls in flight happen while the drone is
+already evading, climbing or returning, at other heights and with buildings in view, unlike the saved frames.
+Rather than tune the prompt
+further, we read the model's hidden state: if the information is in the forward pass but not in the answer token,
+a linear read-out can recover it at no extra cost per question.
+
+\paragraph{Probe}
+The probe is a logistic regression on the hidden state of the last input token at one layer of the frozen language
+model, from the same forward pass that produces the raw score. Its training data are frames saved from flights on
+training courses only, with exactly the flight inputs (overlay, crop and question). Labels come from the simulator,
+offline: positive if a placed obstacle in the corridor or map scenery in the flight tube is within 8\,m, negative if
+nothing is within 30\,m, and frames in between are left out. The negative class ignores the ground. Without that, at
+cruise height the corridor always meets the ground within 30\,m, so almost no low frame could be negative and camera
+height alone would separate the classes; we therefore also report height alone as a baseline that the probe must
+beat (\cref{sec:frames}). Model selection uses cross-validation grouped by course, never by frame. The probe answers
+``yes'' when its score exceeds the cut that gives a false-alarm rate of 0.15 on out-of-fold training scores. The
+first probe, used in our first system (\cref{sec:history}), was trained on frames from 60 training courses and reads layer $-9$
+(counted from the output), with a cut of $-0.42$. The retrained probe, used in the final system, uses frames from 180 training courses and reads layer $-18$, with a cut of $-2.02$.
+
+\subsection{Policies and metrics}
+\label{sec:policies}
+All policies share the fast stack, the controller, the VLM with the probe, the 1\,s hold and the 1\,s cooldown; they
+differ only in when they ask. \pol{Never} flies on the fast stack alone. \pol{Always} asks on every frame the
+cooldown allows. \pol{Gate} asks when the learned gate fires. \pol{Oracle} asks exactly when the label of
+\cref{eq:gate_label}, computed from ground truth, says the depth estimate is wrong. The oracle still acts on the
+VLM's answer through the probe, so it is a bound on the timing of questions, not on the quality of answers.
+
+Each policy flies the same courses. We report per policy the crash rate with a Wilson 95\% interval, the share of
+flights that landed, crashed or were lost, the mean number of VLM calls per flight and the mean flight time. Because
+the policies fly the same courses, we compare two policies by the paired difference in crash rate with a 95\%
+bootstrap interval over courses, and by an exact McNemar test on the courses where exactly one of the two crashed;
+where lost flights matter we repeat the test counting crashed and lost flights together as failures.
+
+% ids: test.yes_beyond_17m
+\subsection{How we reached the final system}
+\label{sec:history}
+The final system is the second one we tested. The first used the first probe and a 17\,m bypass, and was flown once
+on a first block of 100 test courses. Many of its ``yes'' answers came while the hazard was still farther away than
+the bypass (419 of 763 for the gate and \pol{always}), so the evasion ended before the obstacle. For the final system
+we retrained the probe on more courses, lengthened the bypass to 30\,m, and added the three controller rules of
+\cref{sec:controller}, found in flight logs on those same courses. Because these choices were made on the first
+block, we use its courses only for development and report the final system on a second, fresh block of 100 test
+courses.

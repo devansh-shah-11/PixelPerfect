@@ -1,0 +1,5 @@
+policy,calls_per_flight,crash_rate,ci_lo,ci_hi
+never,0.00,0.630,0.532,0.718
+gate,17.08,0.090,0.048,0.162
+always,28.58,0.100,0.055,0.174
+oracle,2.57,0.050,0.022,0.112

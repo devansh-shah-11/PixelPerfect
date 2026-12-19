@@ -1,0 +1,5 @@
+run,never,gate,always,oracle
+val_raw,25,6,13,5
+val_v4a,25,7,7,6
+val_v4b,25,10,3,6
+val_v5,25,6,6,3

@@ -1,68 +1,37 @@
-% Introduction. Owner: all (draft DS + assistant, 2026-12-08). About 1 page.
-% Every number here repeats one from a later section; none is new. Revisit the contributions once the final
-% (test-seed) sweep exists: the third bullet and the headline sentence are written against the development run.
+% Introduction (writer A). Numbers: test2.*, true_depth_reference, test2.never.wire_crashes, test2.paired.gate_vs_always, data1.always.yes_at_clear, data1.always.yes_at_hazard.
 \section{Introduction}
 \label{sec:intro}
 
-A drone flying through a city decides several times a second whether to continue, turn, climb or stop. To keep up,
-it needs perception that runs at frame rate. A monocular depth model such as Depth Anything V2-Small does, and it
-handles most of the scene well, but it fails on exactly the obstacles that end flights: thin wires and poles that
-cover a few pixels, and glass that the depth model sees straight through. A vision-language model (VLM) looks at
-the same image and can notice a wire or a pane of glass, but it is far too slow to consult on every frame.
+A small drone that flies in the city has to decide several times a second whether to keep going. The
+perception that can keep up with that rate is a monocular depth model such as Depth Anything V2-Small \cite{depthanythingv2},
+which takes 14.8\,ms per frame on our GPU. It handles walls and buildings, but it does not see the obstacles that end flights at low altitude: like thin wires, thin poles, and glass. In our simulated courses the
+drone crashes on 63 of 100 held-out test courses when it is given the estimated depth; most crashes are wires. The failures come from perception, not from control.
 
-The obvious compromise is to use the fast model by default and ask the slow one only sometimes. What makes this a
-flight problem rather than a text cascade is that asking is not free. While the drone waits for an answer it has
-to brake and hold, so every question costs time and distance, and a drone that asks too often never finishes its
-mission. Asking can even cause harm: a wrong ``yes'' triggers an evasion that can take the drone off its course.
-So the question is not only \emph{what} the slow model can see, but \emph{when} it is worth asking.
+A vision-language model (VLM) looks at the same image and does notice the wire or the pane of glass. However, it is
+too slow to consult on every frame, and in flight that is a physical cost rather than a compute bill: while the
+drone waits for an answer it either flies on blind or brakes and holds. We make it hold, so every question costs
+mission time, and a drone that asks too often runs out of time before it reaches its goal. A wrong ``yes'' costs
+more, because it starts an evasion the drone did not need. So the useful question is not only what the slow model
+can see but when it is worth asking. Existing drone systems call the slow model at a fixed rate, in parallel with
+the fast stack, or on hand-written rules \cite{codrone,stressquery,fsdvln}.
 
-\begin{figure}[t]
-\centering
-\begin{tikzpicture}[
-  box/.style={draw, rounded corners=2pt, align=center, font=\small, minimum height=7mm, inner sep=3pt},
-  >={Stealth[length=2mm]}, node distance=8mm and 7mm]
-\node[box] (img) {camera\\frame};
-\node[box, right=of img] (depth) {fast stack\\(depth)};
-\node[box, right=of depth] (ctrl) {rule\\controller};
-\node[box, right=of ctrl] (act) {action};
-\node[box, below=of depth] (gate) {gate:\\ask?};
-\node[box, right=of gate] (vlm) {VLM: one\\yes/no question};
-\node[box, right=of vlm, fill=gray!10] (cost) {brake and hold\\for $d$ seconds};
-\draw[->] (img) -- (depth);
-\draw[->] (depth) -- (ctrl);
-\draw[->] (ctrl) -- (act);
-\draw[->] (depth) -- (gate);
-\draw[->] (gate) -- node[above, font=\scriptsize] {yes} (vlm);
-\draw[->] (vlm) -- (cost);
-\draw[->] (cost.north) |- node[pos=0.25, right, font=\scriptsize] {``yes'': avoid} ($(ctrl.south)+(0,-3.5mm)$) -- (ctrl.south);
-\end{tikzpicture}
-\caption{The decision loop. The fast stack drives on every frame. The gate decides whether to ask; only then is the
-VLM asked one yes/no question about the drawn flight path, and the drone waits $d$ seconds of simulated time. A
-``yes'' makes the controller avoid; the VLM never flies the drone.}
-\label{fig:loop}
-\end{figure}
-
-We study this in simulation (\cref{fig:loop}). A small learned \emph{gate} reads the fast stack's output on every
-frame and predicts when that output is wrong, with labels from simulator ground truth. Only when the gate fires does
-the drone pause and ask a VLM (Qwen3-VL) one question: does any object cross the drawn flight path? The answer only
-chooses between continuing and avoiding. We charge every question a fixed delay in simulated time, so results do
-not depend on our GPU and the cost of asking is explicit. We compare the gate against never asking, asking always,
-and an oracle that asks exactly when the fast stack is wrong, on the same seeded courses. \todo{Add random and threshold baselines at matched rates once they are flown.}
-
-Our contributions are:
-\begin{itemize}
-\item \textbf{A learned gate for when to ask, evaluated in closed-loop flight} (\cref{sec:gate,sec:experiments}).
-  In our development run it crashes on 6 of 40 flights against 25 when never asking and 13 when asking always, and
-  is statistically indistinguishable from the oracle. \todo{Replace with the final test-seed result and the
-  random/threshold comparison.}
-\item \textbf{A study of the slow system itself} (\cref{sec:judge}). A VLM that catches 79\% of the obstacles the
-  depth model misses on saved frames says ``yes'' to about 80\% of questions inside our simulated flights, whatever is
-  ahead. A linear probe on its frozen hidden state, at no extra cost per question, recovers much of the signal offline (AUROC 0.91
-  against 0.61 on frames depth missed). Open-vocabulary detectors are not a substitute.
-\item \textbf{An honest account of what went wrong on the way}, including a camera-height confound that made a
-  first probe look near-perfect (\cref{sec:judge-probe}), and an appendix on how AI coding assistants were used
-  and corrected (\cref{app:agent-log}).
-\end{itemize}
-
-Everything is in simulation (Project AirSim, one city map, seeded obstacle courses). We make no claim about
-real flight.
+We study this question in closed-loop simulation (\cref{fig:arch}). A small learned gate reads the depth estimate
+and the image on every frame and predicts when the depth estimate is wrong; it is trained on labels from simulator
+ground truth, which the drone never sees in flight. Only when the gate fires does the drone hold and ask Qwen3-VL-8B
+\cite{qwen3vl} one question: does any object cross the flight path drawn on the image? The answer only decides whether
+the drone evades; the VLM never flies the drone. We found that the VLM's own yes/no answer carries little
+information in flight: on a city street, buildings, poles and the road are almost always near the drawn path, and
+the model said ``yes'' about as often with nothing ahead (80\%) as with a hazard ahead (82\%). So we read its answer with a linear probe on one of its hidden layers instead, from the same
+forward pass. Our contributions are:
+\begin{enumerate}
+\item A closed-loop protocol for deciding when to ask a VLM during flight, in which each question costs a fixed
+  hold in simulated time, and four asking policies (never, always, a learned gate, and an oracle that asks exactly
+  when depth is wrong) fly the same held-out courses and are compared pairwise (\cref{sec:method}).
+\item A learned gate that predicts errors of the depth estimate from depth, temporal and image features. On held-out
+  test courses it crashes as rarely as asking always, with 11.5 fewer VLM calls per flight (\cref{sec:test}).
+\item A study of the slow system and the loop: the probe compared with the VLM's raw answer and with object detectors that are told the hazard names in text (YOLO-World, YOLOE), which cannot tell a near hazard
+  from the street clutter around the path; and a breakdown of why the
+  remaining flights still crash (\cref{sec:frames,sec:causes}).
+\end{enumerate}
+The oracle uses the same VLM and the same probe as the gate, so the gap between them is a gap in timing. Everything
+is in simulation, on one city map, and we make no claim about real flight.

@@ -1,19 +1,37 @@
-% Related work. Owner: all (each member reads the papers they cite in full; PLAN_DETAILED.md \S14).
-% Source: report/related_work.md (sections 1 to 7). Every claim needs a paper actually read; bib entries go in
-% report/refs.bib, copied from arXiv, never written from memory. About 0.75 page.
-\section{Related work}
+% Related work (writer A). Sources: report/related_work.md. Claims about cited papers are limited to what that file
+% records from their abstracts (CoDrone: from its full text).
+\section{Related Work}
 \label{sec:related}
 
-\paragraph{Learned and adaptive triggers on drones.}
-\todo{related\_work.md \S3.1, incl.\ CoDrone (arXiv 2512.19083): what its scheduler sees and optimises, and how our
-gate differs (Q10). Our claim, as reframed after the meeting with Prof.\ Xie: learned triggers exist; ours is
-trained on simulator ground truth for "perception is wrong", and the cost of asking is distance.}
+\paragraph{When to call the slow model}
+The closest drone system is CoDrone \cite{codrone}. It flies in AirSim with an onboard steering network, Depth
+Anything V2 on an edge server and a VLM in the cloud. A scheduler trained with reinforcement learning decides where
+to run perception and whether to run the depth model, but the VLM itself is called by hand-written rules (a sudden
+rise in predicted collision probability with a large steering change), and the drone hovers while the VLM runs.
+AESOP \cite{aesop} uses a fast embedding-based anomaly detector to decide when a slow language model should choose a
+fallback plan, and keeps fallbacks feasible during the model's delay; it triggers on unusual scenes rather than on
+errors of the fast perception. In driving, AdaDrive \cite{adadrive} learns when to call a language model with an
+adaptive activation loss, and dual-process planners train a classifier on vision-encoder features to route hard
+scenes to the slow path \cite{dualprocess}. EMS \cite{ems} trains a switching policy with reinforcement learning to
+pick a small or a large vision-language-action model. UDAV \cite{udav} re-asks a VLM when the spread of its sampled
+routes exceeds a threshold. Our gate is trained with supervised labels from simulator ground truth that say when the
+fast depth estimate is wrong, and the cost it trades against is a hold in flight rather than compute or bandwidth.
 
-\paragraph{Slow model in parallel, at a fixed rate, or always on.}
-\todo{related\_work.md \S3.2.}
+\paragraph{Uncertainty triggers and always-on slow models}
+Many fast/slow systems trigger the slow path on the fast planner's uncertainty \cite{fasionad}, on stalled progress
+or anomalies \cite{critic}, or call it at a fixed rate \cite{slowbrain}; one study notes that most fast/slow driving
+planners use hand-designed triggers and examines gates that switch on and off too often \cite{asscg}, a problem we
+handle with a cooldown between calls. Conformal methods give guarantees on when a robot should ask for help
+\cite{knowno,pwc}, and learning to defer trains a classifier to hand inputs to an expert \cite{l2d}. On drones,
+VLMs have been run as always-on copilots: heavy models overcorrect because of their delay and small ones
+hallucinate \cite{stressquery}, and asynchronous designs run the VLM beside a deterministic controller or a fast
+policy so that the delay is hidden \cite{vlmcopilot,fsdvln}. Hierarchical systems such as Astra \cite{astra} split a
+slow multimodal model from a fast local planner. We do the opposite of hiding the delay: the drone waits for each
+answer, and we measure what that waiting costs.
 
-\paragraph{Learned and uncertainty triggers outside drones.}
-\todo{related\_work.md \S4 and \S5 (driving, manipulation; deferral and cascades).}
-
-\paragraph{Fast/slow architectures and VLM blind spots.}
-\todo{related\_work.md \S6; tie to where the VLM fails in our setting (\cref{sec:judge}).}
+\paragraph{Thin obstacles, VLM blind spots and probes}
+Thin obstacles such as wires are a known failure case of drone depth and segmentation and have been studied as a
+separate problem \cite{ddos,ucorr}. VLMs have their own visual blind spots: they miss fine visual detail and spatial relations that
+vision-only encoders capture \cite{mmvp,cambrian,thinkingspace}. Linear probes on frozen hidden states are a standard way to test what a network
+represents \cite{probes}. We use one for a practical reason: in our flights the VLM's hidden state
+separates hazards from clear views much better than its own yes/no answer does (\cref{sec:frames}).
